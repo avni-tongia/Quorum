@@ -544,20 +544,21 @@ function verdictPill(v) {
   return '<span class="pill ' + k + '">' + esc(t || "?") + "</span>";
 }
 function priorArtHtml(text) {
-  var items = [], cur = null, re = /^(IDEA|CLOSEST PRIOR WORK|LINK|ALREADY DOES|DIFFERENT|VERDICT)\s*:\s*(.*)$/i, key = "";
+  var items = [], cur = null, re = /^(IDEA|CLOSEST PRIOR WORK|LINK|ALREADY DOES|DIFFERENT|VERDICT)(?:\s*\d+)?\s*:\s*(.*)$/i, key = "";  // "IDEA:" or a numbered "IDEA 1:"
   String(text || "").split("\n").forEach(function (line) {
     var m = line.replace(/^[-*\s]+/, "").replace(/\*\*/g, "").match(re);
     if (m) { key = m[1].toUpperCase(); if (key === "IDEA") { cur = {}; items.push(cur); } if (cur) cur[key] = m[2]; }
-    else if (cur && key && line.trim()) cur[key] += " " + line.trim();
+    else if (cur && key && line.trim() && !/^-{3,}$/.test(line.trim())) cur[key] += "\n" + line.trim();  // a list under a label stays a list
   });
   if (!items.length) return md(text);
   function work(x) {
     var L = String(x.LINK || ""), ax = L.match(/arXiv:\s*(\d{4}\.\d{4,5})/i), dx = L.match(/\b(10\.\d{4,}\/[^\s)>\],;]+)/),
-      url = ax ? "https://arxiv.org/abs/" + ax[1] : dx ? "https://doi.org/" + dx[1] : (L.match(/https?:\/\/[^\s)>\]]+/) || [])[0], w = esc(x["CLOSEST PRIOR WORK"] || "none found");
-    return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + w + "</a>" : w;
+      url = ax ? "https://arxiv.org/abs/" + ax[1] : dx ? "https://doi.org/" + dx[1] : (L.match(/https?:\/\/[^\s)>\]]+/) || [])[0], w = String(x["CLOSEST PRIOR WORK"] || "none found");
+    if (/\n/.test(w.trim())) return md(w);  // several works, as a list
+    return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(w) + "</a>" : inl(w);
   }
   return '<p class="muted">Lexi searched the literature for each direction the group proposed, to show what is new and what is already done.</p><div class="scroll"><table><tr><th>Direction</th><th>Closest prior work</th><th>Already does</th><th>What is different</th><th>Verdict</th></tr>' +
-    items.map(function (x) { return "<tr><td><b>" + esc(x.IDEA || "") + "</b></td><td>" + work(x) + "</td><td>" + esc(x["ALREADY DOES"] || "") + "</td><td>" + esc(x.DIFFERENT || "") + "</td><td>" + verdictPill(x.VERDICT) + "</td></tr>"; }).join("") + "</table></div>";
+    items.map(function (x) { return "<tr><td><b>" + esc(x.IDEA || "") + "</b></td><td>" + work(x) + "</td><td>" + md(x["ALREADY DOES"] || "") + "</td><td>" + md(x.DIFFERENT || "") + "</td><td>" + verdictPill(x.VERDICT) + "</td></tr>"; }).join("") + "</table></div>";
 }
 function factHtml(text) {
   var s = sections(text);
