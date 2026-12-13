@@ -400,7 +400,7 @@ def hypotheses_cards(record: dict) -> str:
                      f'<td>{test}</td>', result))
     if not rows:
         return ""
-    head = "<th></th><th>Hypothesis</th><th>Accept if</th><th>Reject if</th><th>Test</th>" + ("<th>What the results show</th>" if settled else "")
+    head = '<th></th><th>Hypothesis</th><th><span class="pill good">Accept if</span></th><th><span class="pill bad">Reject if</span></th><th>Test</th>' + ("<th>What the results show</th>" if settled else "")
     body = "".join(f"<tr>{cells}{f'<td>{result}</td>' if settled else ''}</tr>" for cells, result in rows)
     out = f'<div class="card"><div class="scroll"><table class="hyps"><tr>{head}</tr>{body}</table></div>'
     if settled:
@@ -569,13 +569,16 @@ def _sections(record: dict):
     return sections, stops, glossary
 
 
+FOLDED = {"glossary"}  # sections that start closed
+
+
 def session_fragment(record: dict, live: bool = False) -> str:
     """The full sections, for the browser app to show on its own page (styled by scoped_css).
     live: the session is still forming, so no level bar and no "no glossary yet"."""
     sections, _, glossary = _sections(record)
     if live:
         sections = [s for s in sections if s[0] != "glossary" or glossary]
-    body = "".join(f'<details class="sec" id="{a}" data-t="{escape(t)}" open><summary><h2>{t}</h2></summary>{h}</details>' for a, t, h in sections)
+    body = "".join(f'<details class="sec" id="{a}" data-t="{escape(t)}"{"" if a in FOLDED else " open"}><summary><h2>{t}</h2></summary>{h}</details>' for a, t, h in sections)
     body = mark_terms(body, glossary).replace('<use href="#av-', '<use href="/avatars.svg#av-')  # the app loads the drawings as a file
     return f'{_switches(record)}<div class="sv">{"" if live else _level_bar(record)}{body}</div>'
 
@@ -612,7 +615,7 @@ def session_html(record: dict, run: str = "") -> str:
                 dot = avatars.avatar(label, "face") if avatars.key(label) in avatars.FACES else "<i></i>"
                 nav += f'<li><a class="sub" style="--c:{c}" href="#{a}">{dot}{escape(label)}</a></li>'
     def fold(anchor, title, html):
-        return f'<section id="{anchor}"><details class="sec" open><summary><h2>{title}</h2></summary>{html}</details></section>'
+        return f'<section id="{anchor}"><details class="sec"{"" if anchor in FOLDED else " open"}><summary><h2>{title}</h2></summary>{html}</details></section>'
 
     body = mark_terms("".join(fold(*s) for s in sections), glossary)
     status = str(record.get("status", ""))
