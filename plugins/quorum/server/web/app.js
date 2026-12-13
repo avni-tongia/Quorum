@@ -6,7 +6,7 @@ var PEOPLE = {
   verity: {n: "Verity", r: "Fact-checker", c: "#b45309"}, orchestrator: {n: "Orchestrator", r: "Runs the session", c: "#111827"},
   quill: {n: "Quill", r: "Paper writer", c: "#1d4ed8"}, you: {n: "You", r: "", c: "#4f46e5"}, explainer: {n: "Explainer", r: "Easier versions", c: "#db2777"}
 };
-var STAGES = [["literature", "Literature"], ["takes", "Independent takes"], ["discussion", "Discussion"], ["checks", "Prior art & facts"], ["plan", "Experiment plan"], ["call", "Checkpoint 1"],
+var STAGES = [["literature", "Literature"], ["takes", "Independent takes"], ["discussion", "Discussion"], ["plan", "Experiment plan"], ["checks", "Prior art & facts"], ["call", "Checkpoint 1"],
   ["code", "Experiment code"], ["results", "Results"], ["review", "Results review"], ["call2", "Checkpoint 2"], ["paper", "Paper"]];
 var STAGE_NAME = {literature: "Literature review", takes: "Independent takes", discussion: "Discussion", checks: "Prior art and fact-check", plan: "Experiment plan",
   approval: "Experiment brief", review: "Results review", code: "Experiment code or protocol", paper: "Paper draft", levels: "Easier versions", work: "Working"};
@@ -16,8 +16,8 @@ var PARTS = [["all", "The whole session", "literature, discussion, checks, a rec
   ["checks", "Just the checks", "prior art on the directions, and a fact-check", "Checks"],
   ["benchmark", "Just the experiment plan", "the experiment, its conditions and the bars to clear", "Experiment plan"]];
 var STAGE_AT = {literature: ["papers", "s-map", "s-literature-1"], takes: ["takes", "s-takes-1"], discussion: ["discussion", "s-discussion-1"],
-  checks: ["checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["decision"], code: ["s-files-1", "s-code-1"], results: ["s-results-1"], review: ["s-review-1"], call2: ["decision"], paper: ["s-draft-1"]};  // where each stage's output is on the page
-var RECORD_ORDER = ["papers", "hypotheses", "takes", "discussion", "checks", "plan", "notes", "glossary", "decision"];  // the order things were made
+  checks: ["prior", "checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["decision"], code: ["s-files-1", "s-code-1"], results: ["s-results-1"], review: ["s-review-1"], call2: ["decision"], paper: ["s-draft-1"]};  // where each stage's output is on the page
+var RECORD_ORDER = ["papers", "hypotheses", "takes", "discussion", "plan", "prior", "checks", "notes", "glossary", "decision"];  // the order things were made
 var SCOPE_STAGES = {literature: ["literature"], discuss: ["takes", "discussion"], checks: ["checks"], benchmark: ["plan", "call"]};
 var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, sig: "", timer: null, draft: blankDraft()};
 function blankDraft() { return {q: "", notes: "", name: "", desc: "", project: null, part: "all", level: "", files: [], links: "", keep: "links", stype: "unsure"}; }

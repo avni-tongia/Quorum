@@ -57,7 +57,7 @@ Type `/quorum:web` in Claude, or run `python3 plugins/quorum/server/quorum_web.p
 
 - **Start:** type a question, drop in your own papers or paste links, and pick the study type, your reading level and how far to go (a new project also asks how to keep its sources): the whole session, or just the literature map, the discussion or the experiment plan. Checks need a discussion, so add them after one.
 - **Organise:** the left bar lists projects and their questions, each question under a short title a small model writes once. **+ Project** starts a project, **+** beside one starts a question in it. **Sources** under a project opens its papers: drag in PDFs, paste links, remove, or change how they are kept. Hover to rename or delete; deletes go to `~/QuorumResearch/.trash`.
-- **Watch:** a progress line that stays at the top, from Literature through Checkpoint 1, code, results, Checkpoint 2 and Paper (click a finished step to jump to it) and the faces, each with its role, show who is working. Each part appears as soon as it's done, so you can read while the rest is written. When the panel stops, everything is on one page in the order it happened, with your notes and the glossary after the plan, then your call (Checkpoint 1) and what follows below it; a Glossary link sits at the end of the progress line; every full section (literature map, hypotheses, independent takes, discussion, fact check, recommendation and plan, glossary), reached from the progress line.
+- **Watch:** a progress line that stays at the top, from Literature through Checkpoint 1, code, results, Checkpoint 2 and Paper (click a finished step to jump to it) and the faces, each with its role, show who is working. Each part appears as soon as it's done, so you can read while the rest is written. When the panel stops, everything is on one page in the order it happened, with your notes and the glossary after the plan, then your call (Checkpoint 1) and what follows below it; a Glossary link sits at the end of the progress line; every full section (literature map, hypotheses, independent takes, discussion, recommendation and plan, prior art, fact check, glossary), reached from the progress line.
 - **Decide:** the checkpoint is a short summary linking to the full sections. Approve, adopt one persona's view, or send it back with comments. After a part, add another or redo it with your guidance. Answer Tinker's questions, bring `results.json` or the filled data sheet back with a note on the run, then choose **Next experiment**, **Write the paper** or **Send back**, and download the LaTeX.
 
 **Sign in once.** The app runs Claude Code in the background, so its command line must be signed in (separately from the desktop app):
@@ -101,11 +101,12 @@ Parts keep what is already saved. Text after a session id sends that part back w
 
 1. **Literature:** Lexi maps what exists.
 2. **Takes:** Sage, Flint and Tinker answer without seeing each other.
-3. **Discussion and checks:** debate, prior-work check, fact-check.
-4. **Checkpoint:** a brief recommendation and plan, linking to the full sections; it stops for your call. Only your chosen reading level is written, in the background; another level is written when you switch to it.
-5. **Code or protocol:** after approval, Tinker asks about your setup, then writes the code, or for a lab, human or field study a protocol with a data sheet.
-6. **Results:** you run it and bring `results.json` or the filled `data_sheet.csv` back; Quorum computes the results from the sheet. A **results review** round weighs the numbers; if a hypothesis failed, it says what that rules out and proposes up to three new directions. Hypotheses are accepted or rejected only now, by you. Then reply `next`, `paper`, or send it back.
-7. **Paper:** only when you ask, once the outcome is settled.
+3. **Discussion, recommendation and plan:** they debate, then the Orchestrator recommends and Tinker plans the experiment.
+4. **Checks:** Lexi checks prior work on what was recommended and Verity checks the facts; the recommendation is revised if either finds a problem.
+5. **Checkpoint:** a brief recommendation and plan, linking to the full sections; it stops for your call. Only your chosen reading level is written, in the background; another level is written when you switch to it.
+6. **Code or protocol:** after approval, Tinker asks about your setup, then writes the code, or for a lab, human or field study a protocol with a data sheet.
+7. **Results:** you run it and bring `results.json` or the filled `data_sheet.csv` back; Quorum computes the results from the sheet. A **results review** round weighs the numbers; if a hypothesis failed, it says what that rules out and proposes up to three new directions. Hypotheses are accepted or rejected only now, by you. Then reply `next`, `paper`, or send it back.
+8. **Paper:** only when you ask, once the outcome is settled.
 
 # Your sources and study types
 

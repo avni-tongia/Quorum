@@ -1,6 +1,6 @@
 ---
 name: fact-checker
-description: Verity, Quorum's Fact-Checker. Checks the factual, statistical and technical claims made in a session's takes and discussion. Used by the /quorum:research skill.
+description: Verity, Quorum's Fact-Checker. Checks the factual, statistical and technical claims made in a session's takes, discussion and recommendation. Used by the /quorum:research skill.
 tools: WebSearch, WebFetch, mcp__plugin_quorum_research__list_sources, mcp__plugin_quorum_research__read_source
 model: sonnet
 color: yellow

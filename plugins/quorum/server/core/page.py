@@ -527,10 +527,10 @@ def _sections(record: dict):
             f'<tr><td><b>{inline(c.get("idea", ""))}</b></td><td>{inline(c.get("closest_prior_work", ""))} {inline(c.get("link", ""))}</td>'
             f'<td>{inline(c.get("overlap", ""))}</td><td>{inline(c.get("difference", ""))}</td>'
             f'<td><span class="pill {_vclass(c.get("verdict", ""))}">{escape(str(c.get("verdict", "?")))}</span> {_verdict(c)}</td></tr>' for c in art)
-        papers += ('<div class="card"><div class="label">Prior art: the literature on the directions we proposed</div>'
-                   '<p class="muted">Lexi searched for the closest published work on each direction the group is seriously considering, '
-                   'so you can see what is new and what is already done.</p><div class="scroll"><table><tr><th>Direction</th><th>Closest prior work</th>'
-                   f'<th>Already does</th><th>What is different</th><th>Verdict</th></tr>{rows}</table></div></div>')
+        sections.append(("prior", "Prior art", _by("Lexi", "Checked by Lexi") +  # checked once the plan is made, so it comes after it
+                         '<div class="card"><p class="muted">Lexi searched for the closest published work on the recommended direction and the others the group '
+                         'seriously considered, so you can see what is new and what is already done.</p><div class="scroll"><table><tr><th>Direction</th><th>Closest prior work</th>'
+                         f'<th>Already does</th><th>What is different</th><th>Verdict</th></tr>{rows}</table></div></div>'))
     if papers:  # the map of what exists comes right after the answer
         spot = next((i + 1 for i, s in enumerate(sections) if s[0] == "decision"), 0)
         sections.insert(spot, ("papers", "Literature map", papers))

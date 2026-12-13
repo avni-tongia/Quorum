@@ -91,24 +91,25 @@ One round, run **sequentially** so each speaker sees what came before:
 
 If a real disagreement is still open after the round, run a second round of Sage, Flint and Tinker, and stop there. Post every turn as `**Name → Addressee:** text`.
 
-## 5. Checks
-
-- **Prior art:** list the distinct directions the group is seriously considering that Lexi's review doesn't already cover, at most 4. Spawn Lexi with the **PRIOR-ART CHECK** task for those only. Post it.
-- **Facts:** spawn `quorum:fact-checker` with every take, the discussion, `notes_summary`, and the project name if it has sources. Post it.
-
-## 6. Recommendation (you)
+## 5. Recommendation (you)
 
 Write the recommendation:
 - `summary` and `reasoning`
-- `differentiation`: how it differs from the closest prior work, naming the works; or say plainly if it is largely covered
 - `context_alignment`: how the human's notes shaped it, and anything that conflicts with them
 - `disagreements`, `dropped` (with reasons) and `open_questions`
 
-Never lean on a flagged claim or an unverified citation.
+Never lean on an unverified citation.
 
-## 7. Benchmark plan (Tinker)
+## 6. Benchmark plan (Tinker)
 
 Spawn `quorum:experiment-designer` with the **BENCHMARK PLAN** task, for your recommendation. Give it the study type, the verified works and the notes. It returns one JSON object. Keep it unchanged as `benchmark_plan`.
+
+## 7. Checks, on what was recommended
+
+- **Prior art:** the recommended direction first, then the other directions the group seriously considered that Lexi's review doesn't already cover, at most 4 in all. Spawn Lexi with the **PRIOR-ART CHECK** task for those only. Post it.
+- **Facts:** spawn `quorum:fact-checker` with every take, the discussion, the recommendation, `notes_summary`, and the project name if it has sources. Post it.
+
+Then finish the recommendation: write `differentiation`, how it differs from the closest prior work, naming the works, or say plainly if it is largely covered. If the recommended direction turns out to be covered, or the recommendation or plan leans on a flagged claim, revise it, and re-run step 6 if the plan has to change. Never lean on a flagged claim.
 
 ## 8. Map, glossary, save, then checkpoint
 
@@ -168,7 +169,7 @@ Then post the checkpoint. **Keep it brief, about 15 lines.** Every full section 
   1. Call `record_decision` with `outcome` set to the recommendation summary. Pass the `benchmark_plan` exactly as the human saw it, plus a 2–4 sentence `brief_update`.
   2. Call `show_page`. Post one line and nothing more about the approval: `✅ Approved. Decision <n> is recorded.` Don't restate the decision, a snapshot or the citations: they are on the session page.
   3. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop.
-- **`approve <persona>`:** the same, but the `outcome` is that persona's own position, with `basis: "persona"` and its name. First re-run step 7 for that position, because the plan must match what was approved.
+- **`approve <persona>`:** the same, but the `outcome` is that persona's own position, with `basis: "persona"` and its name. First re-run step 6 for that position, because the plan must match what was approved.
 - **`accept H1`, `reject H2 because …`, `H3 is inconclusive`:** only once results have come back for this session. Before that, say that hypotheses are settled against the results, and nothing else. Then call `set_hypothesis` with their reason in their words, then `show_page`. This settles a hypothesis, not the decision. Only the human does this; never infer it from results or from the panel.
 - **`next`** (after results): the same as `approve`: the recommended next experiment becomes the new decision.
 - **`paper`** (after results): follow `${CLAUDE_PLUGIN_ROOT}/skills/paper/SKILL.md` for this session.

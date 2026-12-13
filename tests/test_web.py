@@ -156,7 +156,7 @@ class WebApp(unittest.TestCase):
         self.assertEqual(rec["fact_check"]["verified"], ["Checked against abstracts.", "one", "two"])
         self.assertEqual(rec["benchmark_plan"]["objective"], "Compare")
         html = page.session_fragment(rec, live=True)
-        for anchor in ('id="takes"', 'id="discussion"', 'id="checks"', 'id="plan"', 'id="papers"'):
+        for anchor in ('id="takes"', 'id="discussion"', 'id="checks"', 'id="plan"', 'id="prior"'):
             self.assertIn(anchor, html)
         self.assertNotIn("No glossary yet", html)
         self.assertNotIn("levelbar", html)
@@ -179,7 +179,7 @@ class WebApp(unittest.TestCase):
         kinds = [e["k"] for e in v["events"]]
         stages = [e["stage"] for e in v["events"] if e["k"] == "agent" and e["state"] == "start"]
         self.assertEqual([s for i, s in enumerate(stages) if i == 0 or s != stages[i - 1]],
-                         ["literature", "takes", "discussion", "checks", "plan"])
+                         ["literature", "takes", "discussion", "plan", "checks"])
         self.assertTrue(any(e["k"] == "activity" and e["text"].startswith("searching") for e in v["events"]))
         self.assertIn("saved", kinds)
         from core import live, page

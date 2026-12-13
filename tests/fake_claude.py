@@ -74,10 +74,10 @@ elif prompt.startswith("/quorum:research") and "continue" not in prompt:
         agent(kind, "INDIVIDUAL TAKE", take(kind))
     agent("literature-reviewer", "OPENING THE DISCUSSION", "Closest work is Liu 2025.")
     agent("critic", "DISCUSSION TURN", "Sage, the gap is noise.")
-    agent("literature-reviewer", "PRIOR-ART CHECK", "IDEA: Sample many answers and vote\nCLOSEST PRIOR WORK: Wang (2023). \"Self-consistency\"\nLINK: arXiv:2203.11171\nALREADY DOES: Votes over sampled reasoning paths\nDIFFERENT: Not applied to quantised models\nVERDICT: partial overlap\n\nIDEA: Calibrated rescoring\nCLOSEST PRIOR WORK: none found\nLINK: none\nALREADY DOES: nothing\nDIFFERENT: new\nVERDICT: novel")
-    agent("fact-checker", "FACT CHECK", "CONFIRMED: - a\nFLAGGED: - b")
     agent("experiment-designer", "BENCHMARK PLAN", json.dumps({"applicable": True, "objective": "Measure recovery", "conditions": [{"name": "Base", "role": "baseline", "description": "plain"}],
                                                           "benchmarks": [{"name": "B", "metric": "accuracy", "dataset": "d"}], "success_criteria": [{"outcome": "continue", "criterion": "beats noise"}]}))
+    agent("literature-reviewer", "PRIOR-ART CHECK", "IDEA: Sample many answers and vote\nCLOSEST PRIOR WORK: Wang (2023). \"Self-consistency\"\nLINK: arXiv:2203.11171\nALREADY DOES: Votes over sampled reasoning paths\nDIFFERENT: Not applied to quantised models\nVERDICT: partial overlap\n\nIDEA: Calibrated rescoring\nCLOSEST PRIOR WORK: none found\nLINK: none\nALREADY DOES: nothing\nDIFFERENT: new\nVERDICT: novel")
+    agent("fact-checker", "FACT CHECK", "CONFIRMED: - a\nFLAGGED: - b")
     tool("save_session", {"session_id": "abc12345", "citations": {"verified": 1, "total": 1}, "plan_problems": [], "graph_problems": []})
     finish("## Checkpoint\n**Recommendation: sample several answers and vote.** It is the cheapest fix.\n\n| Persona | Position | Confidence |\n|---|---|---|\n| Sage | partly yes | medium |\n| Flint | no | low |\n\n**Your call.** Reply `approve`, or write what to change.")
 elif prompt.strip().lower().startswith("approve"):
