@@ -456,22 +456,6 @@ def _sections(record: dict):
     if record.get("decisions"):
         sections.append(("decision", "Decision", _decisions(record)))
 
-    answer = ""
-    if record.get("plain_summary"):
-        answer += f'<div class="card hero"><div class="label">In plain language</div>{_voiced(record, "summary", record["plain_summary"], prose)}</div>'
-    if rec:
-        body = (f'<div class="position">{_voiced(record, "rec.summary", rec.get("summary", ""), prose)}</div>'
-                f'{_voiced(record, "rec.reasoning", rec.get("reasoning"), prose)}')
-        for label, key in (("How it differs from prior work", "differentiation"), ("How your notes shaped it", "context_alignment"),
-                           ("Where the panel disagreed", "disagreements"), ("Open questions", "open_questions")):
-            if levels.text_of(rec.get(key)):
-                body += f"<h3>{label}</h3>" + _voiced(record, f"rec.{key}", rec.get(key), prose,
-                                                      lambda v: prose(v) if isinstance(v, str) else value(v))
-        if rec.get("dropped"):
-            body += f'<details><summary>What was dropped, and why</summary>{value(rec["dropped"])}</details>'
-        answer += f'<div class="card">{_by("Orchestrator", "Recommendation")}{body}</div>'
-    if answer:
-        sections.append(("answer", "The answer", answer))
 
     takes, talk, stops = "", "", []  # stops: (anchor, label, colour, section) shown under their section in the rail
     rounds = _dicts(record.get("rounds"))
@@ -496,23 +480,29 @@ def _sections(record: dict):
     if talk:
         sections.append(("discussion", "Discussion", talk))
 
-    bars = chartview.build(record)
-    designer = _by("Tinker", "Designed by Tinker")
-    plan_name = "Experiment plan" if benchmark.is_computational(plan) else f"Study plan · {plan.get('study_type')}"
-    if bars and not plan:
-        sections.append(("plan", plan_name, designer + bars))
-    if plan:
-        if plan.get("applicable") is False:
-            body = f'<p>No experiment applies. {inline(plan.get("why_not", ""))}</p>'
-        else:
-            body = f'<div class="position">{inline(plan.get("objective", ""))}</div>'
-            first = ["conditions", "benchmarks", "design", "ethics_and_safety", "decision_criteria", "success_criteria"]
-            label = {"benchmarks": benchmark.words(plan)["measures"], "ethics_and_safety": "Ethics and safety", "compute_axis": benchmark.words(plan)["cost"]}
-            body += "".join(_block(label.get(k) or str(k).replace("_", " ").capitalize(), plan[k], True) for k in first if plan.get(k))
-            rest = "".join(_block(label.get(k) or str(k).replace("_", " ").capitalize(), v, True) for k, v in plan.items() if k not in first + ["applicable", "objective", "why_not", "study_type"])
-            if rest:
-                body += f"<details><summary>Statistics, baselines, checks and everything else</summary>{rest}</details>"
-        sections.append(("plan", plan_name, f'{designer}{bars}<h3>The plan in detail</h3><div class="card">{body}</div>'))
+    # The recommendation and its plan, once: in short, why, the experiment, and everything else folded away.
+    bars, words = chartview.build(record), benchmark.words(plan)
+    label = {"benchmarks": words["measures"], "ethics_and_safety": "Ethics and safety", "compute_axis": words["cost"]}
+    block = lambda k, v: _block(label.get(k) or str(k).replace("_", " ").capitalize(), v, True)
+    lab = bool(plan) and not benchmark.is_computational(plan)
+    short = ("summary", record["plain_summary"]) if record.get("plain_summary") else ("rec.summary", rec.get("summary", ""))
+    body = f'<div class="card hero"><div class="label">In short</div>{_voiced(record, short[0], short[1], prose)}</div>' if levels.text_of(short[1]) else ""
+    if levels.text_of(rec.get("reasoning")):
+        body += f'<div class="card">{_by("Orchestrator", "Why")}{_voiced(record, "rec.reasoning", rec.get("reasoning"), prose)}</div>'
+    main = ["conditions", "benchmarks", "success_criteria"] + (["design", "ethics_and_safety"] if lab else [])
+    if plan.get("applicable") is False:
+        body += f'<div class="card">{_by("Tinker", "The experiment")}<p>No experiment applies. {inline(plan.get("why_not", ""))}</p></div>'
+    elif plan or bars:
+        body += f'<div class="card">{_by("Tinker", "The experiment · designed by Tinker")}{bars}{"".join(block(k, plan[k]) for k in main if plan.get(k))}</div>'
+    more = "".join(block(k, v) for k, v in plan.items() if k not in main + ["applicable", "objective", "why_not", "study_type"] and v not in (None, "", [], {}))
+    for heading, key in (("How it differs from prior work", "differentiation"), ("How your notes shaped it", "context_alignment"),
+                         ("Where the panel disagreed", "disagreements"), ("Open questions", "open_questions"), ("What was dropped, and why", "dropped")):
+        if levels.text_of(rec.get(key)):
+            more += f"<h3>{heading}</h3>" + _voiced(record, f"rec.{key}", rec.get(key), prose, lambda v: prose(v) if isinstance(v, str) else value(v))
+    if more:
+        body += f'<div class="card"><details><summary>More detail: the full plan, where the panel disagreed, open questions</summary>{more}</details></div>'
+    if body:
+        sections.append(("plan", f"Recommendation and study plan · {plan.get('study_type')}" if lab else "Recommendation and plan", body))
 
     mapped = mapview.build(record, _hyp_state)
     if lit and not mapped:
@@ -542,7 +532,7 @@ def _sections(record: dict):
                    'so you can see what is new and what is already done.</p><div class="scroll"><table><tr><th>Direction</th><th>Closest prior work</th>'
                    f'<th>Already does</th><th>What is different</th><th>Verdict</th></tr>{rows}</table></div></div>')
     if papers:  # the map of what exists comes right after the answer
-        spot = next((i + 1 for i, s in enumerate(sections) if s[0] == "answer"), 0)
+        spot = next((i + 1 for i, s in enumerate(sections) if s[0] == "decision"), 0)
         sections.insert(spot, ("papers", "Literature map", papers))
         cards = hypotheses_cards(record)
         if cards:

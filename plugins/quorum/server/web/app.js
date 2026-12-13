@@ -17,7 +17,7 @@ var PARTS = [["all", "The whole session", "literature, discussion, checks, a rec
   ["benchmark", "Just the experiment plan", "the experiment, its conditions and the bars to clear", "Experiment plan"]];
 var STAGE_AT = {literature: ["papers", "s-map", "s-literature-1"], takes: ["takes", "s-takes-1"], discussion: ["discussion", "s-discussion-1"],
   checks: ["checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["decision"], code: ["s-files-1", "s-code-1"], results: ["s-results-1"], review: ["s-review-1"], call2: ["decision"], paper: ["s-draft-1"]};  // where each stage's output is on the page
-var RECORD_ORDER = ["papers", "hypotheses", "takes", "discussion", "checks", "answer", "plan", "notes", "glossary", "decision"];  // the order things were made
+var RECORD_ORDER = ["papers", "hypotheses", "takes", "discussion", "checks", "plan", "notes", "glossary", "decision"];  // the order things were made
 var SCOPE_STAGES = {literature: ["literature"], discuss: ["takes", "discussion"], checks: ["checks"], benchmark: ["plan", "call"]};
 var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, sig: "", timer: null, draft: blankDraft()};
 function blankDraft() { return {q: "", notes: "", name: "", desc: "", project: null, part: "all", level: "", files: [], links: "", keep: "links", stype: "unsure"}; }
@@ -182,7 +182,7 @@ function renameIn(box, who, isProj) {
   input.onblur = function () { finish(true); };
 }
 function show(id) {  // a section, or anything inside one: open what holds it, then go there
-  var el = $(id) || $("s-" + id) || (id === "debate" && $("discussion")); if (!el) return;  // older checkpoints link to #debate
+  var el = $(id) || $("s-" + id) || ({debate: $("discussion"), answer: $("plan")})[id]; if (!el) return;  // older checkpoints link to #debate
   for (var d = el; d; d = d.parentElement) if (d.tagName === "DETAILS") d.open = true;
   el.scrollIntoView({behavior: "smooth", block: "start"});
 }

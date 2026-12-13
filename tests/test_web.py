@@ -118,7 +118,8 @@ class WebApp(unittest.TestCase):
                                               "rounds": [{"n": 1, "takes": [{"persona": "Sage", "position": "Yes"}]}]})["id"]
         status, v, _ = self.call("GET", f"/api/session?project=one&session={sid}")
         self.assertEqual((status, v["question"]), (200, "Does it hold?"))
-        self.assertIn('id="answer"', v["html"])
+        self.assertIn('id="plan"', v["html"])
+        self.assertNotIn('id="answer"', v["html"], "the answer and the plan are one section")
         self.assertIn('id="takes"', v["html"])
         self.assertIn('class="sv"', v["html"])
         self.assertNotIn('href="#av-', v["html"], "faces come from the app's drawing file")
