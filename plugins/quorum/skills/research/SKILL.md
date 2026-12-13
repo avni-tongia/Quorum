@@ -1,9 +1,9 @@
 ---
 name: research
 description: Run a Quorum research session — a panel of Claude persona subagents maps prior work, takes independent positions, debates, and brings back a recommendation with a benchmark plan for the human to approve. Also continues a saved session.
-argument-hint: <project> <question>   |   <project> continue <session-id>
+argument-hint: <project> [type:computational|lab|human|field] <question>   |   <project> continue <session-id>
 disable-model-invocation: true
-allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__record_decision mcp__plugin_quorum_research__save_experiment_prompt mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__set_reading_level mcp__plugin_quorum_research__get_level_texts mcp__plugin_quorum_research__save_level_texts mcp__plugin_quorum_research__get_experiment_spec mcp__plugin_quorum_research__save_experiment_code
+allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__save_protocol mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__record_decision mcp__plugin_quorum_research__save_experiment_prompt mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__set_reading_level mcp__plugin_quorum_research__get_level_texts mcp__plugin_quorum_research__save_level_texts mcp__plugin_quorum_research__get_experiment_spec mcp__plugin_quorum_research__save_experiment_code mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source
 ---
 
 # Quorum research session
@@ -66,14 +66,16 @@ Each persona keeps one marker, a person like their face on the session page: �
 
 - If `$ARGUMENTS` is empty, call `list_projects`, show them, and ask for a project and a question. Stop.
 - The first word is the project name. If the rest starts with `continue <session-id>`, go to **Continue a saved session**.
+- **Study type.** If the arguments contain `type:computational`, `type:lab`, `type:human` or `type:field`, or a sentence "Study type: …", that is the study type; remove it from the question. Otherwise the type is "not sure". Save it as `study_type` in the record and give it to Sage, Flint and Tinker in every brief, so their takes fit how the study will actually be run.
 - Call `get_project_context`. If the project doesn't exist, ask the human what it is about and what expertise it needs, then `create_project`.
 - If the project has no `reading_level`, ask once: "How well do you know this field: **newcomer**, **familiar** or **expert**?" Save the answer with `set_reading_level`. They can change it any time with `/quorum:level`.
 - The project context is what earlier sessions established: the brief, every approved decision with its benchmark and **results**. Pass the relevant parts to every persona.
+- **Sources.** Call `list_sources`. If the human named PDFs, text files, folders or links to papers (in the question, the notes or the reply), pass them to `add_sources` first and post the result as a short table `Source | Status | Kept as`. Say plainly which have no readable text. Never add a source the human didn't give you.
 - If the human attached notes or gave a file path, `Read` it. Write `notes_summary`: their constraints, established results (numbers exactly as written), what was tried or ruled out, decisions already made, and what the notes leave open. These are binding on the panel.
 
 ## 2. Literature (Lexi)
 
-Spawn `quorum:literature-reviewer` with the **LITERATURE REVIEW** task. Post its answer. Keep only the works it marked verified as established; list the unverified ones separately as unverified.
+Spawn `quorum:literature-reviewer` with the **LITERATURE REVIEW** task. Give it the project name and say whether the project has sources (from `list_sources`). Post its answer. Save each work's source id (the last column) as `source_id`, so code checks it against the source itself. Keep only the works it marked verified as established; list the unverified ones separately as unverified.
 
 ## 3. Individual takes (Sage, Flint, Tinker)
 
@@ -91,7 +93,7 @@ If a real disagreement is still open after the round, run a second round of Sage
 ## 5. Checks
 
 - **Prior art:** list the distinct directions the group is seriously considering that Lexi's review doesn't already cover, at most 4. Spawn Lexi with the **PRIOR-ART CHECK** task for those only. Post it.
-- **Facts:** spawn `quorum:fact-checker` with every take, the discussion, and `notes_summary`. Post it.
+- **Facts:** spawn `quorum:fact-checker` with every take, the discussion, `notes_summary`, and the project name if it has sources. Post it.
 
 ## 6. Recommendation (you)
 
@@ -105,7 +107,7 @@ Never lean on a flagged claim or an unverified citation.
 
 ## 7. Benchmark plan (Tinker)
 
-Spawn `quorum:experiment-designer` with the **BENCHMARK PLAN** task, for your recommendation. Give it the verified works and the notes. It returns one JSON object. Keep it unchanged as `benchmark_plan`.
+Spawn `quorum:experiment-designer` with the **BENCHMARK PLAN** task, for your recommendation. Give it the study type, the verified works and the notes. It returns one JSON object. Keep it unchanged as `benchmark_plan`.
 
 ## 8. Map, glossary, save, then checkpoint
 
@@ -154,7 +156,7 @@ Then post the checkpoint. It is read by a person, so lead with the answer and pu
 3. **How it compares to prior work**: a table `Closest prior work | What it already does | What is new here | Verdict`, from Lexi's prior-art check. Verdict is novel, partial overlap or largely covered; say plainly if it is largely covered.
 4. **Gaps and hypotheses**: a table `Gap | Hypothesis | Accept if | Reject if`. The connected map is on the session page.
 5. **Bar to clear**: a table `Benchmark | Others reported (checked?) | Worth pursuing | Proposed publishable bar`, using only the values `save_session` returned.
-6. **Benchmark plan**: the objective in one sentence, then a table `Condition | What it is`, then the benchmarks and the decision criteria as short bullets, marked as proposals to confirm.
+6. **Plan**: the study type (and Tinker's reason, if the human wasn't sure), the objective in one sentence, then a table `Condition | What it is`, then the measures and the decision criteria as short bullets, marked as proposals to confirm. For a lab, human or field study, also the design and every approval it needs.
 7. **Caveats**: short bullets: unverified citations (the save_session count), claims the Fact-Checker flagged, and that every persona is a Claude model, so the views are less independent than separate researchers'.
 8. **Session id**, and the session page's path (say whether it opened).
 9. Finish with exactly:
@@ -167,9 +169,9 @@ Then post the checkpoint. It is read by a person, so lead with the answer and pu
 
 - **`approve`** (or yes / ok / looks good):
   1. Call `record_decision` with `outcome` set to the recommendation summary. Pass the `benchmark_plan` exactly as the human saw it, plus a 2–4 sentence `brief_update`.
-  2. If the plan is applicable, spawn Tinker with the **EXPERIMENT PROMPT** task. Give it the decision, the plan, the verified works, the flagged claims and the full notes. Call `save_experiment_prompt` with its text; the server appends the exact results contract. Show the saved path and the full prompt.
+  2. If the plan is applicable and computational, spawn Tinker with the **EXPERIMENT PROMPT** task. Give it the decision, the plan, the verified works, the flagged claims and the full notes. Call `save_experiment_prompt` with its text; the server appends the exact results contract. Show the saved path and the full prompt.
   3. Call `snapshot` for the session and show it, then `show_page`.
-  4. If the plan is applicable, go to **Code the experiment** below: ask Tinker's questions and stop.
+  4. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop.
 - **`approve <persona>`:** the same, but the `outcome` is that persona's own position, with `basis: "persona"` and its name. First re-run step 7 for that position, because the plan must match what was approved.
 - **`accept H1`, `reject H2 because …`, `H3 is inconclusive`:** call `set_hypothesis` with their reason in their words, then `show_page`. This settles a hypothesis, not the decision. Only the human does this; never infer it from results or from the panel.
 - **Anything else is guidance.** Append round n+1 with `guidance` set to their words, verbatim.
@@ -189,6 +191,18 @@ Tinker codes the approved experiment, but only once the human has said how and w
 When they answer, never fill gaps with guesses: if format or compute is missing, ask once for just that. Then spawn `quorum:experiment-designer` with the **EXPERIMENT CODE** task, the project, the session id and their answers verbatim. Tinker saves the files itself; don't retype the code. Post Tinker's summary. Then say: run the smoke test first, and bring back `results/results.json` with `/quorum:results <project> <session-id> <path>`.
 
 **Never run the experiment or its code yourself**, even to test it.
+
+## Write the protocol (after approval, lab, human and field studies)
+
+Ask, in Tinker's name and at the reading level, then **stop and wait**:
+
+> 🧑‍🔧 **Tinker:** Before I write the protocol:
+> 1. **Setting:** where will this run (lab, clinic, online, field site), and what equipment, materials or instruments do you have?
+> 2. **People and time:** who can run it, how many participants, samples or sites you can reach, and over how long?
+> 3. **Approvals:** which of the approvals in the plan you already have or have applied for.
+> 4. **Analysis:** should I add an analysis script (R or Python), or will you work from the results Quorum computes from your data sheet?
+
+When they answer, spawn `quorum:experiment-designer` with the **STUDY PROTOCOL** task, the project, the session id and their answers verbatim. Post Tinker's summary. Then say: get the approvals first, record every observation in `data_sheet.csv` (names unchanged, one row each, never pre-averaged), and bring the filled sheet back with `/quorum:results <project> <session-id> <path to data_sheet.csv>`. Quorum computes the means, intervals and comparisons from it by code.
 
 ## Continue a saved session
 

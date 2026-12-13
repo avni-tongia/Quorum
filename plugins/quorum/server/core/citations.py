@@ -118,6 +118,7 @@ def _openalex(query: str) -> List[dict]:
                 "more_authors": len(w.get("authorships") or []) > 3,
                 "link": f"arXiv:{arxiv.group(1)}" if arxiv else (f"doi:{doi}" if doi else landing or w.get("id", "")),
                 "source": "OpenAlex",
+                "oa_url": ((w.get("best_oa_location") or {}).get("pdf_url") or (w.get("open_access") or {}).get("oa_url") or ""),
             }
         )
     return out
@@ -181,6 +182,7 @@ def _lookup(citation: str) -> dict:
                 "verified_as": f"{authors} ({hit['year'] or 'n.d.'}). {hit['title']}".strip(),
                 "verified_link": hit["link"],
                 "verified_by": hit["source"],
+                "oa_url": hit.get("oa_url", ""),
             }
     # Only a clean search of both indexes counts as checked; a partial one is retried next time.
     return {

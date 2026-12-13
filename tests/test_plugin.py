@@ -432,6 +432,85 @@ class Server(unittest.TestCase):
         self.assertTrue(list(folder.glob("previous-*/experiment.py")), "earlier code is kept")
         self.assertTrue((folder / "results" / "results.json").exists())
 
+    def test_sources_are_kept_read_and_checked_per_project(self):
+        from core import sources, store
+        paper = ("Loop rescue for small reasoning models. On MATH-500, loop rescue improves Qwen3-8B accuracy "
+                 "from 17.2% to 74.2%, while planning helps less. ") * 3
+        no_index = lambda meta: {}
+        with tempfile.TemporaryDirectory() as tmp:
+            old, os.environ["QUORUM_DATA_DIR"] = os.environ.get("QUORUM_DATA_DIR"), tmp
+            try:
+                store.create_project("a", "d")
+                store.create_project("b", "d", sources_mode="copies")
+                self.assertEqual((sources.mode("a"), sources.mode("b")), ("links", "copies"))
+                draft = Path(tmp) / "loop.txt"
+                draft.write_text(paper)
+                kept = sources.add("a", [str(draft)], look=no_index)["added"][0]
+                e = sources.get("a", kept["id"])
+                self.assertEqual((e["file"], e["path"]), ("", str(draft.resolve())), "links mode keeps where the file is, not a copy")
+                self.assertEqual(sources.entries("b"), [], "each project has its own library")
+                up = sources.add_upload("b", "loop.txt", paper.encode(), look=no_index)
+                self.assertTrue(sources.get("b", up["id"])["file"], "copies mode keeps the file")
+                hits = sources.read("a", e["id"], query="MATH-500 Qwen3-8B")
+                self.assertIn("74.2%", json.dumps(hits))
+
+                record = {"project": "a", "literature": {"works": [{"citation": "Me (2026). \"Loop rescue\"", "link": "", "source_id": e["id"]}]},
+                          "reported_results": [{"id": "R1", "work": 1, "benchmark": "MATH-500", "metric": "acc", "value": 74.2,
+                                                "quote": "loop rescue improves Qwen3-8B accuracy from 17.2% to 74.2%"}]}
+                evidence.check_numbers(record, fetch=lambda ident: self.fail("the library comes before arXiv"))
+                self.assertEqual(record["reported_results"][0]["check"]["status"], "quoted")
+                record["literature"]["works"][0] = {"citation": "X (2026). Y", "link": ""}
+                evidence.check_numbers(record)
+                self.assertEqual(record["reported_results"][0]["check"]["status"], "unchecked", "nothing to read: never guessed")
+
+                self.assertEqual(sources.set_mode("b", "links")["kept_copies_with_no_link"], 1, "an upload with no link keeps its copy")
+                with self.assertRaises(ValueError):
+                    sources.set_mode("a", "everything")
+                sources.remove("a", e["id"])
+                self.assertEqual(sources.entries("a"), [])
+                self.assertTrue(draft.exists(), "removing a link never touches the human's file")
+                self.assertTrue(any(Path(tmp, ".trash").iterdir()))
+            finally:
+                os.environ.pop("QUORUM_DATA_DIR") if old is None else os.environ.update(QUORUM_DATA_DIR=old)
+
+    def test_lab_studies_get_a_protocol_and_a_data_sheet_read_by_code(self):
+        self.call("create_project", {"name": "lab", "description": "d"})
+        plan = {"applicable": True, "study_type": "lab", "benchmarks": [{"name": "Yield", "metric": "mg/L"}], "success_criteria": ["c"],
+                "conditions": [{"name": "Control", "role": "baseline"}, {"name": "Heat"}],
+                "planned_comparisons": [{"treatment": "Heat", "baseline": "Control", "test": "t"}]}
+        problems = benchmark.plan_problems(plan)
+        self.assertTrue(any("design" in p for p in problems) and any("ethics" in p for p in problems))
+        plan.update(design="randomised blocks, blinded scoring, n=3 set by the prior effect size", ethics_and_safety=["none needed: no organisms"])
+        self.assertEqual(benchmark.plan_problems(plan), [])
+        self.assertEqual(benchmark.normalize_plan(plan)["study_type"], "lab")
+        self.assertEqual(benchmark.normalize_plan({k: v for k, v in plan.items() if k != "study_type"})["study_type"], "computational",
+                         "old plans stay computational")
+        _, saved = self.call("save_session", {"project": "lab", "record": {"question": "q", "benchmark_plan": plan}})
+        ref = {"project": "lab", "session_id": saved["session_id"]}
+        self.call("record_decision", {**ref, "outcome": "o", "benchmark_plan": plan})
+        err, spec = self.call("get_experiment_spec", ref)
+        self.assertEqual(spec["save_with"], "save_protocol")
+        code = {**ref, "format": "script", "compute": "x", "files": [{"name": "experiment.py", "content": "1"}]}
+        self.assertTrue(self.call("save_experiment_code", code)[0], "a lab study gets a protocol, not code")
+        args = {**ref, "setting": "a bench and an incubator", "files": [{"name": "PROTOCOL.md", "content": "# Yield\nControl vs Heat"}]}
+        self.assertTrue(self.call("save_protocol", {**args, "setting": ""})[0], "the setting comes from the human")
+        self.assertTrue(self.call("save_protocol", {**args, "files": [{"name": "run.sh", "content": "rm -rf /"}]})[0])
+        err, out = self.call("save_protocol", args)
+        self.assertFalse(err, out)
+        sheet = Path(out["data_sheet"]).read_text().splitlines()
+        self.assertEqual(sheet[0], "measure,condition,unit_id,replicate,value,notes")
+        rows = ["measure,condition,unit_id,replicate,value,notes"] + [f"Yield,{c},{u},{r},{v},"
+                for c, base in (("Control", 10), ("Heat", 14)) for u in ("p1", "p2", "p3") for r, v in ((1, base), (2, base + 2))]
+        rows.append("Yield,Frozen,p9,1,3,")
+        filled = Path(self.tmp.name) / "data_sheet.csv"
+        filled.write_text("\n".join(rows) + "\n")
+        err, attached = self.call("attach_results", {**ref, "results_path": str(filled)})
+        self.assertTrue(attached["matched"], attached)
+        self.assertEqual(attached["coverage"], "2 of 2 planned cells filled")
+        self.assertTrue(any("Frozen" in p for p in attached["problems"]), "a row outside the plan is reported, not used")
+        self.assertIn("11", attached["results_table"])
+        self.assertIn("Replicates", attached["results_table"])
+
     def test_open_app_starts_one_private_server(self):
         import http.client
         err, out = self.call("open_app", {"open": False})

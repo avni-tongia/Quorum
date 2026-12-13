@@ -80,6 +80,38 @@ class WebApp(unittest.TestCase):
         self.assertEqual(self.call("POST", "/api/delete", {"project": "renamed"})[0], 200)
         self.assertEqual(self.call("GET", "/api/home")[1]["projects"], [])
 
+    def test_papers_and_the_study_type_go_in_with_the_question(self):
+        import base64
+        from unittest import mock
+        from core import citations
+        text = ("A study of heat and yield. Heat raised yield from 10 mg/L to 14 mg/L across three plates. " * 4).encode()
+        b64 = "data:text/plain;base64," + base64.b64encode(text).decode()
+        with mock.patch.object(citations, "check", lambda c: {"verified": False}):
+            status, started, _ = self.call("POST", "/api/start", {"project": "lab", "description": "About x", "question": "Does heat raise yield?",
+                                                                   "keep": "copies", "study_type": "lab", "files": [{"name": "mine.txt", "data": b64}],
+                                                                   "links": ["https://example.org/paper.pdf", "javascript:alert(1)"]})
+            self.assertEqual(status, 200, started)
+            v = self.wait_for(started["run"], "")
+            said = next(e["text"] for e in v["events"] if e["k"] == "you")
+            self.assertIn("Study type: lab.", said)
+            self.assertIn("(s1)", said)
+            self.assertIn("https://example.org/paper.pdf", said)
+            self.assertNotIn("javascript:", said)
+            self.assertEqual(self.store.load_project("lab")["sources_mode"], "copies")
+
+            _, listed, _ = self.call("GET", "/api/sources?project=lab")
+            self.assertEqual((listed["keep"], [x["id"] for x in listed["sources"]]), ("copies", ["s1"]))
+            status, body, r = self.call("GET", "/src/lab/s1")
+            self.assertEqual((status, body), (200, text))
+            self.assertIn("frame-ancestors 'none'", r.getheader("Content-Security-Policy"))
+            self.assertEqual(self.call("POST", "/api/sources", {"project": "lab", "name": "x.exe", "data": b64})[0], 400)
+            self.assertEqual(self.call("POST", "/api/sources", {"project": "lab", "name": "two.txt", "data": b64})[0], 200)
+            self.assertEqual(self.call("POST", "/api/sources/mode", {"project": "lab", "keep": "links"})[0], 200)
+            self.assertEqual(self.call("POST", "/api/sources/remove", {"project": "lab", "id": "s1"})[0], 200)
+            _, listed, _ = self.call("GET", "/api/sources?project=lab")
+            self.assertEqual([x["id"] for x in listed["sources"]], ["s2"])
+            self.assertEqual(self.call("GET", "/src/lab/s9")[0], 400)
+
     def test_keeps_strangers_out(self):
         self.assertEqual(self.call("GET", "/api/home", cookie=False)[0], 401)
         status, _, r = self.call("GET", f"/?t={self.app.token}", cookie=False)

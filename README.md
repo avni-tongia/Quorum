@@ -1,8 +1,8 @@
 # Quorum for Claude Code
 
-A research group that runs on Claude, from question to paper. A panel maps prior work, debates your question and recommends an experiment. **You make every decision.** Approve it and they write the code; bring results back and they weigh the real numbers, propose new directions if a hypothesis failed and, when you ask, draft the paper in LaTeX.
+A research group that runs on Claude, from question to paper, in any field that runs experiments: computational, lab, with people or in the field. A panel reads your own papers first, maps prior work, debates your question and recommends an experiment. **You make every decision.** Approve it and they write the code or the study protocol; bring results back and they weigh the real numbers, propose new directions if a hypothesis failed and, when you ask, draft the paper in LaTeX.
 
-Version 0.13.2 · the plugin is in `plugins/quorum/`
+Version 0.14.0 · the plugin is in `plugins/quorum/`
 
 ## The panel
 
@@ -12,7 +12,7 @@ Version 0.13.2 · the plugin is in `plugins/quorum/`
 | 🧑‍🏫 | Lexi | Literature: maps prior work, checks directions against it | Sonnet |
 | 🧓 | Sage | Domain expert: argues what is likely to work | Sonnet |
 | 🧑‍⚖️ | Flint | Critic: finds the weak point in every proposal | Opus |
-| 🧑‍🔧 | Tinker | Experiment designer: benchmark plan and code | Sonnet |
+| 🧑‍🔧 | Tinker | Experiment designer: the plan, then code or a protocol | Sonnet |
 | 🕵️ | Verity | Fact-checker: confirms or flags claims | Sonnet |
 | 🧑‍🎨 | Quill | Paper writer: drafts from verified papers and your results | Sonnet |
 
@@ -55,10 +55,10 @@ Both use the same panel, checks and saved files.
 
 Type `/quorum:web` in Claude, or run `python3 plugins/quorum/server/quorum_web.py`. A private link opens the app.
 
-- **Start:** type a question (and notes), pick your reading level and how far to go: the whole session, or just the literature map, the discussion or the benchmark plan. Checks need a discussion, so add them after one.
-- **Organise:** the left bar lists projects and their questions, each under a short title a small model writes once. **+ Project** starts a project, **+** beside one starts a question in it. Hover to rename or delete; deletes go to `~/QuorumResearch/.trash`.
+- **Start:** type a question, drop in your own papers or paste links, and pick the study type, your reading level and how far to go: the whole session, or just the literature map, the discussion or the experiment plan. Checks need a discussion, so add them after one.
+- **Organise:** the left bar lists projects, their questions and each project's **Sources**, each under a short title a small model writes once. **+ Project** starts a project, **+** beside one starts a question in it. Hover to rename or delete; deletes go to `~/QuorumResearch/.trash`.
 - **Watch:** a stage bar and faces show who is working. The literature map (zoom and drag) appears when Lexi is done; takes, discussion, checks and the plan appear as they land.
-- **Decide:** approve, adopt one persona's view, or send it back with comments. After a part, add another or redo it with your guidance. Answer Tinker's format and compute questions, bring `results.json` back with a note on the run, then ask for the paper and download the LaTeX.
+- **Decide:** approve, adopt one persona's view, or send it back with comments. After a part, add another or redo it with your guidance. Answer Tinker's questions, bring `results.json` or the filled data sheet back with a note on the run, then ask for the paper and download the LaTeX.
 
 **Sign in once.** The app runs Claude Code in the background, so its command line must be signed in (separately from the desktop app):
 
@@ -76,21 +76,22 @@ The chat shows text and tables; the map, charts and discussion bubbles are on th
 
 | Command | What it does |
 |---|---|
-| `/quorum:research <project> <question>` | the whole session, then stops for your call |
+| `/quorum:research <project> [type:lab] <question>` | the whole session, then stops for your call |
 | `/quorum:research <project> continue <session>` | pick a session up, or finish one built from parts |
 | `/quorum:literature <project> <question or session>` | just the literature map, with published numbers to beat |
 | `/quorum:discuss <project> <question or session>` | just the takes and debate |
 | `/quorum:checks <project> <question or session>` | just the prior-art check and fact-check |
-| `/quorum:benchmark <project> <question or session>` | just the benchmark plan; approve it to go on to code |
-| `/quorum:code <project> <session> [format and compute]` | write the experiment code (script or notebook) |
-| `/quorum:results <project> <session> <results.json> [notes]` | bring results back |
+| `/quorum:benchmark <project> <question or session>` | just the experiment plan; approve it to go on |
+| `/quorum:code <project> <session> [your setup]` | write the experiment code (script or notebook) or the study protocol |
+| `/quorum:results <project> <session> <results.json or data_sheet.csv> [notes]` | bring results back |
 | `/quorum:paper <project> <session> [notes]` | draft the paper as a LaTeX project and zip |
+| `/quorum:sources <project> [add … \| remove <id> \| keep copies\|links]` | the project's own papers |
 | `/quorum:view`, `/quorum:snapshot <project> [session]` | open the session page, or a summary of where things stand |
 | `/quorum:level <project> newcomer\|familiar\|expert [session]` | how things are explained |
 | `/quorum:map <project> [session]` | add the map, charts and glossary to an older session |
 | `/quorum:metrics [project]` | quality, usage and problems |
 
-Parts keep what is already saved. Text after a session id sends that part back with your comments: `/quorum:discuss demo ab12cd34 Flint, be harder on the sample size`. To share notes, name the file in your question.
+Parts keep what is already saved. Text after a session id sends that part back with your comments: `/quorum:discuss demo ab12cd34 Flint, be harder on the sample size`. To share notes, name the file in your question; PDFs and links named there join the project's sources. `type:computational\|lab\|human\|field` sets the study type (without it, Tinker suggests one).
 
 **Replies at a stop:** `approve` · `approve Flint` (adopt one view) · `@Flint @Tinker …` (only they redo) · `accept H1` / `reject H2 because …` · anything else sends it back with your guidance.
 
@@ -101,14 +102,23 @@ Parts keep what is already saved. Text after a session id sends that part back w
 1. **Literature:** Lexi maps what exists.
 2. **Takes:** Sage, Flint and Tinker answer without seeing each other.
 3. **Discussion and checks:** debate, prior-work check, fact-check.
-4. **Recommendation** with a benchmark plan; it stops for your call.
-5. **Code:** after approval, Tinker asks format and compute, then writes it.
-6. **Results:** you run it and bring `results.json` back. If a hypothesis failed, the panel says what that rules out and proposes up to three new directions.
+4. **Recommendation** with an experiment plan; it stops for your call.
+5. **Code or protocol:** after approval, Tinker asks about your setup, then writes the code, or for a lab, human or field study a protocol with a data sheet.
+6. **Results:** you run it and bring `results.json` or the filled `data_sheet.csv` back; Quorum computes the results from the sheet. If a hypothesis failed, the panel says what that rules out and proposes up to three new directions.
 7. **Paper:** only when you ask, once the outcome is settled.
+
+# Your sources and study types
+
+**Sources.** Each project has its own library in `<project>/library/`: PDFs, text files, folders and links. Lexi and Verity read it first, Quill can cite it, and published numbers are checked against it. When you create a project you choose how it keeps them (change it any time in **Sources**):
+
+- **Links and extracted text** (default) saves space: the link or where the file is on your Mac, plus its text.
+- **Full copies** saves later lookups: nothing breaks if a link dies or a file moves.
+
+**Study types.** Computational studies get code. Lab, human and field studies get a plan with a design (randomisation, blinding, controls, sample size) and the ethics and safety approvals they need, then a protocol and a data sheet. Labels follow the type: benchmarks become measures, seeds become replicates.
 
 # Checked by code, not by a model
 
-- Papers are looked up in OpenAlex and arXiv; quoted numbers are searched for in the arXiv paper
+- Papers are looked up in OpenAlex and arXiv; quoted numbers are searched for in the paper's text: your sources first, then arXiv, then a free full text (OpenAlex, Europe PMC)
 - Bars, averages and intervals are calculated; hypotheses and bars are frozen at approval; results files are checked against the plan
 - The paper's tables come from your results file, its bibliography holds only verified papers, and anything untraceable is listed
 - Easier-level rewrites can't add numbers
@@ -120,7 +130,8 @@ In `~/QuorumResearch` (or `QUORUM_DATA_DIR`), never touched by installing or upd
 ```
 <project>/sessions/<id>.html .md .json  each session
 <project>/brief.md, decisions.md        running notes and approved decisions
-<project>/experiments/, results/        prompts, code and results as received
+<project>/library/                      your sources
+<project>/experiments/, results/        prompts, code, protocols and results as received
 <project>/paper/<session>/              LaTeX project and paper.zip
 .web/, .trash/                          browser app runs and titles; deleted items
 ```
@@ -128,7 +139,7 @@ In `~/QuorumResearch` (or `QUORUM_DATA_DIR`), never touched by installing or upd
 # Good to know
 
 - It uses your Claude plan: about 15 helper runs for a whole session, fewer for one part. Keep `ANTHROPIC_API_KEY` unset.
-- Quorum **never runs experiments**; generated code is only checked for syntax.
+- Quorum **never runs experiments**; generated code is only checked for syntax, and a protocol is a draft for you and your approvals board to review.
 - "Could not verify" means no match was found, not that a paper doesn't exist.
 - The paper is a draft: integers, years and whether a sentence fairly reads a paper aren't checked, and it isn't compiled here.
 - Every persona is a Claude model, so their views are less independent than real colleagues'.
@@ -141,4 +152,4 @@ Claude Code skills (the commands), seven subagents and a bundled MCP server in s
 python3 -m unittest discover tests
 ```
 
-30 offline tests; add `QUORUM_TEST_NETWORK=1` for live citation checks.
+33 offline tests; add `QUORUM_TEST_NETWORK=1` for live citation checks.

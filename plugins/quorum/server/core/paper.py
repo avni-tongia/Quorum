@@ -62,10 +62,11 @@ def _bibkey(work: dict, taken: set) -> str:
 
 
 def citable(record: dict) -> List[dict]:
-    """Verified papers with the key Quill must cite them by. Unverified ones are never citable."""
+    """Verified papers, and the researcher's own sources, with the key Quill must cite them by.
+    Anything else is never citable."""
     taken, out = set(), []
     for number, w in enumerate(_dicts((record.get("literature") or {}).get("works")), start=1):
-        if not w.get("verified"):
+        if not (w.get("verified") or w.get("in_library")):
             continue
         surname, year, title = mapview.citation_parts(w.get("citation", ""))
         url, how = mapview.paper_url(w)

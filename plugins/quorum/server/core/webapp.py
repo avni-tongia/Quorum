@@ -20,7 +20,9 @@ import time
 import urllib.parse
 from pathlib import Path
 
-from . import avatars, mapview, page, store
+import base64
+
+from . import avatars, mapview, page, sources, store
 from . import paper as paper_core
 
 ROOT = Path(__file__).resolve().parents[2]          # the plugin folder
@@ -30,10 +32,12 @@ WHO = {"literature-reviewer": "lexi", "domain-expert": "sage", "critic": "flint"
        "fact-checker": "verity", "explainer": "explainer", "paper-writer": "quill"}
 TASKS = (("LITERATURE REVIEW", "literature"), ("INDIVIDUAL TAKE", "takes"), ("OPENING THE DISCUSSION", "discussion"),
          ("DISCUSSION TURN", "discussion"), ("PRIOR-ART CHECK", "checks"), ("BENCHMARK PLAN", "plan"),
-         ("EXPERIMENT PROMPT", "approval"), ("EXPERIMENT CODE", "code"), ("PAPER DRAFT", "paper"))
+         ("EXPERIMENT PROMPT", "approval"), ("EXPERIMENT CODE", "code"), ("STUDY PROTOCOL", "code"), ("PAPER DRAFT", "paper"))
 PARTS = ("literature", "discuss", "checks", "benchmark")  # parts of a session that can be run on their own
 RUN_ID = re.compile(r"^[a-f0-9]{10}$")
 MAX_BODY = 3_000_000
+MAX_UPLOAD = 70_000_000  # a 50 MB file, base64-encoded
+STUDY_TYPES = ("computational", "lab", "human", "field")
 SIGN_IN = ("Claude Code's command line isn't signed in. Run this once in a terminal, then try again:\n\"{binary}\" auth login")
 
 
@@ -166,7 +170,8 @@ class Translator:
             return []
         if parent is None and name.startswith("mcp__"):
             label = {"save_session": "saving the session", "record_decision": "recording your decision",
-                     "save_experiment_prompt": "saving the coding-agent prompt", "save_experiment_code": "saving the code",
+                     "save_experiment_prompt": "saving the coding-agent prompt", "save_experiment_code": "saving the code", "save_protocol": "saving the protocol and data sheet",
+                     "add_sources": "adding your papers", "read_source": "reading your papers", "list_sources": "listing your papers",
                      "show_page": "opening the session page", "save_paper": "saving the paper draft", "get_project_context": "reading the project"}.get(_short(name))
             return [{"k": "activity", "who": "orchestrator", "text": label}] if label else []
         return []
@@ -221,6 +226,8 @@ def waiting_kind(last_text: str, saved_code: bool, pending: bool = False, saved_
     checkpoint, whatever words the Orchestrator used to say so."""
     if "Before I write the code" in last_text:
         return "code_questions"
+    if "Before I write the protocol" in last_text:
+        return "protocol_questions"
     if saved_paper:
         return "paper"
     if "Your call" in last_text or (pending and not saved_code and scope in ("all", "benchmark")):
@@ -401,7 +408,8 @@ class App:
         for p in store.list_projects():
             sessions = store.list_sessions(p["name"])
             projects.append({"name": p["name"], "description": p.get("description", ""), "level": store.load_project(p["name"]).get("reading_level", ""),
-                             "sessions": [{**{k: s.get(k) for k in ("id", "question", "status", "updated", "rounds")},
+                             "sources": len(sources.entries(p["name"])), "keep": sources.mode(p["name"]),
+                             "sessions": [{**{k: s.get(k) for k in ("id", "question", "status", "updated", "rounds", "study_type")},
                                            "title": s.get("title") or self.titles.get(s.get("question", ""))} for s in sessions]})
         runs = sorted((r.meta for r in self.runs.values()), key=lambda m: -m.get("updated", 0))[:40]
         runs = [{**m, "title": m.get("title") or self.titles.get(m.get("question", ""))} for m in runs]
@@ -461,7 +469,7 @@ class App:
             about = " ".join(str(body.get("description", "")).split())
             if not about:
                 raise ValueError("Say in a sentence what this new project is about.")
-            store.create_project(project, about, " ".join(str(body.get("expertise", "")).split()))
+            store.create_project(project, about, " ".join(str(body.get("expertise", "")).split()), str(body.get("keep") or "links"))
         level = body.get("level")
         if level in ("newcomer", "familiar", "expert"):
             store.set_reading_level(project, level)
@@ -483,6 +491,16 @@ class App:
             if not question:
                 raise ValueError("Type your question.")
             prompt = f"/quorum:{command} {project} {question}"
+            stype = str(body.get("study_type") or "")
+            if stype in STUDY_TYPES:
+                prompt += f" Study type: {stype}."
+            added = [sources.add_upload(project, str(f.get("name", "")), base64.b64decode(str(f.get("data", "")).split(",")[-1]))
+                     for f in body.get("files") or [] if isinstance(f, dict)]
+            if added:
+                prompt += f" I added {len(added)} of my own papers to the project's sources ({', '.join(e['id'] for e in added)})."
+            links = [x for x in (str(u).strip() for u in body.get("links") or []) if re.match(r"^https?://", x)][:20]
+            if links:
+                prompt += " Add these papers to the project's sources: " + " ".join(links) + "."
             notes = str(body.get("notes", ""))[:MAX_BODY]
             if notes.strip():
                 path = store.project_dir(project) / "notes" / f"{time.strftime('%Y%m%d-%H%M%S')}-notes.md"
@@ -493,12 +511,42 @@ class App:
         folder = self.folder / rid
         folder.mkdir(parents=True)
         run = Run(folder, {"id": rid, "project": project, "question": question, "status": "waiting", "waiting": "", "claude": "",
-                           "session": go, "scope": scope, "created": time.time(), "updated": time.time()})
+                           "session": go, "scope": scope, "study_type": str(body.get("study_type") or ""),
+                           "created": time.time(), "updated": time.time()})
         run._save_meta()
         with self.lock:
             self.runs[rid] = run
         run.send(prompt, self.binary, store.data_root())
         return {"run": rid}
+
+    # ---- sources
+    def sources_list(self, project: str) -> dict:
+        return {"project": project, "keep": sources.mode(project), "sources": [{**sources.summary(e), "file": bool(e["file"]), "path": e["path"],
+                "name": e["name"], "origin": e["origin"]} for e in sources.entries(project)]}
+
+    def sources_add(self, body: dict) -> dict:
+        project = str(body.get("project", ""))
+        store.load_project(project)
+        if body.get("url"):
+            return sources.summary(sources.add_url(project, str(body["url"]).strip()))
+        data = base64.b64decode(str(body.get("data", "")).split(",")[-1])
+        return sources.summary(sources.add_upload(project, str(body.get("name", "")), data))
+
+    def sources_remove(self, body: dict) -> dict:
+        return sources.remove(str(body.get("project", "")), str(body.get("id", "")))
+
+    def sources_mode(self, body: dict) -> dict:
+        project = str(body.get("project", ""))
+        self._busy(project)
+        return sources.set_mode(project, str(body.get("keep", "")))
+
+    def source_file(self, project: str, sid: str):
+        e = sources.get(project, sid)
+        if not e["file"]:
+            raise ValueError("Only the link or the extracted text is kept for this source.")
+        path = sources.folder(project) / e["file"]
+        kind = {"pdf": "application/pdf", "html": "text/plain; charset=utf-8", "text": "text/plain; charset=utf-8"}[sources.KINDS.get(path.suffix, "text")]
+        return path.read_bytes(), kind
 
     def run(self, rid: str) -> Run:
         if not RUN_ID.match(rid or "") or rid not in self.runs:
@@ -629,6 +677,11 @@ def handler(app: App, port_of):
                     return self._send(200, avatars.sprite_file().encode(), "image/svg+xml")
                 if url.path == "/api/home":
                     return self._json(200, app.home())
+                if url.path == "/api/sources":
+                    return self._json(200, app.sources_list(str((query.get("project") or [""])[0])))
+                if parts[0] == "src" and len(parts) == 3:
+                    data, kind = app.source_file(parts[1], parts[2])
+                    return self._send(200, data, kind, csp=False, extra={"Content-Security-Policy": "frame-ancestors 'none'"})
                 if parts[:2] == ["api", "run"] and len(parts) == 3:
                     return self._json(200, app.run(parts[2]).view(int((query.get("after") or ["0"])[0])))
                 if parts[0] == "p" and len(parts) == 4 and parts[3] == "paper.zip":
@@ -646,11 +699,12 @@ def handler(app: App, port_of):
                 return self._json(401, {"error": "not signed in"})
             try:
                 length = int(self.headers.get("Content-Length") or 0)
-                if length > MAX_BODY:
+                if length > (MAX_UPLOAD if self.path in ("/api/start", "/api/sources") else MAX_BODY):
                     return self._json(413, {"error": "too large"})
                 body = json.loads(self.rfile.read(length) or b"{}")
                 route = {"/api/start": app.start, "/api/reply": app.reply, "/api/results": app.results, "/api/paper": app.paper, "/api/stage": app.stage,
-                         "/api/rename": app.rename, "/api/delete": app.delete}.get(self.path)
+                         "/api/rename": app.rename, "/api/delete": app.delete, "/api/sources": app.sources_add,
+                         "/api/sources/remove": app.sources_remove, "/api/sources/mode": app.sources_mode}.get(self.path)
                 if self.path == "/api/cancel":
                     app.run(str(body.get("run", ""))).cancel()
                     return self._json(200, {"ok": True})

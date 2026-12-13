@@ -19,9 +19,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core import benchmark, citations, evidence, experiment, knowledge, levels, metrics, paper, snapshot, store  # noqa: E402
+from core import benchmark, citations, evidence, experiment, knowledge, levels, metrics, paper, snapshot, sources, store  # noqa: E402
 
-SERVER_INFO = {"name": "quorum-research", "version": "0.13.2"}
+SERVER_INFO = {"name": "quorum-research", "version": "0.14.0"}
 DEFAULT_PROTOCOL = "2025-06-18"
 MAX_RESULTS_FILE_BYTES = 2_000_000
 INSTRUCTIONS = (
@@ -43,8 +43,24 @@ TOOLS = [
     _tool("list_projects", "List research projects with their session and decision counts.", {}, []),
     _tool("create_project", "Create a research project.",
           {"name": PROJECT, "description": {"type": "string", "description": "What the project is about."},
-           "domain_expertise": {"type": "string", "description": "What the Domain Expert should specialise in."}},
+           "domain_expertise": {"type": "string", "description": "What the Domain Expert should specialise in."},
+           "sources_mode": {"type": "string", "enum": ["copies", "links"], "description": "How the project keeps its sources: full copies, or links and extracted text (default)."}},
           ["name", "description"]),
+    _tool("add_sources",
+          "Add the human's own sources to the project's library: PDF, .txt, .md or .html files, folders of them, or web links. Code extracts the text, finds DOI/arXiv ids and looks each one up in OpenAlex.",
+          {"project": PROJECT, "items": {"type": "array", "items": {"type": "string"}, "maxItems": 50, "description": "File paths, folder paths or https links."}},
+          ["project", "items"]),
+    _tool("list_sources", "The project's library: each source's id, citation, status (verified / your file, readable or not) and how it is kept.",
+          {"project": PROJECT}, ["project"]),
+    _tool("read_source",
+          "Read one library source: the passages that bear on a query, with page numbers (or its opening with no query). Read a source this way before describing what it says.",
+          {"project": PROJECT, "source_id": {"type": "string", "description": "e.g. s3, from list_sources."},
+           "query": {"type": "string", "description": "What you are looking for: a claim, a method, a number."}},
+          ["project", "source_id"]),
+    _tool("remove_source", "Remove a source from the library (it moves to the trash folder). Only when the human asks.",
+          {"project": PROJECT, "source_id": {"type": "string"}}, ["project", "source_id"]),
+    _tool("set_sources_mode", "Change how the project keeps sources. Only when the human asks. 'copies' fetches what is missing; 'links' removes copies that can be found again.",
+          {"project": PROJECT, "mode": {"type": "string", "enum": ["copies", "links"]}}, ["project", "mode"]),
     _tool("get_project_context",
           "Everything a new session should start from: the project, its running brief, every approved decision with its benchmark and results, and recent sessions.",
           {"project": PROJECT}, ["project"]),
@@ -56,7 +72,7 @@ TOOLS = [
     _tool("save_session",
           "Save the session record so far (create it if session_id is omitted). Call at every checkpoint. The server re-checks citations and keeps its own fields (id, decisions, results).",
           {"project": PROJECT, "session_id": SESSION,
-           "record": {"type": "object", "description": "question, notes_summary, panel, literature{landscape,works[{citation,link,what_it_did}],gaps}, "
+           "record": {"type": "object", "description": "question, notes_summary, panel, literature{landscape,works[{citation,link,what_it_did,source_id (s3, when it is one of the researcher's sources)}],gaps}, "
                       "rounds[{n,guidance,takes[{persona,position,reasoning,confidence,sources,notes_used,open_questions}],discussion[{persona,to,text}]}], "
                       "prior_art[{idea,closest_prior_work,link,overlap,difference,verdict}], fact_check{verified,flagged}, "
                       "knowledge_graph{ideas,links,gaps,hypotheses}, glossary[{term,meaning,category,also}], reported_results, targets, "
@@ -84,7 +100,7 @@ TOOLS = [
            "note": {"type": "string", "description": "The researcher's own notes on this run (a crashed seed, a changed setting), in their words. Saved with the results."}},
           ["project", "session_id"]),
     _tool("annotate_session",
-          "Add or replace a saved session's knowledge map, glossary, reported numbers and targets without touching anything else. Reported numbers are checked against the arXiv paper by code. Returns what is still loose, unexplained or unconfirmed.",
+          "Add or replace a saved session's knowledge map, glossary, reported numbers and targets without touching anything else. Reported numbers are checked by code against the paper's text (the project's sources, arXiv, or a free full text). Returns what is still loose, unexplained or unconfirmed.",
           {"project": PROJECT, "session_id": SESSION,
            "knowledge_graph": {"type": "object", "description": "ideas[{id,kind:method|finding|setting,label,detail,works:[1-based numbers into literature.works]}], "
                                "links[{from,to,relation:supports|conflicts|builds_on}], gaps[{id,label,detail,between:[idea ids]}], "
@@ -122,6 +138,12 @@ TOOLS = [
            "compute": {"type": "string", "description": "What the human said they can run on, in their words."},
            "files": {"type": "array", "items": {"type": "object"}, "description": "[{name, content}]. experiment.py is required; for a notebook mark cells with '# %%' (and '# %% [markdown]'). Optionally requirements.txt, a job .sh, a README.md."}},
           ["project", "session_id", "format", "compute", "files"]),
+    _tool("save_protocol",
+          "Save the protocol for an approved lab, human or field study. The server writes the data sheet (one row per observation, names copied from the plan) next to it. Runs nothing.",
+          {"project": PROJECT, "session_id": SESSION,
+           "setting": {"type": "string", "description": "What the human said they have to run it with, in their words."},
+           "files": {"type": "array", "items": {"type": "object"}, "description": "[{name, content}]: PROTOCOL.md (required), optionally README.md and analysis.R or analysis.py."}},
+          ["project", "session_id", "setting", "files"]),
     _tool("get_paper_inputs",
           "Everything the paper writer may use for a session that has results: the verified papers with their citation keys, the plan, the results table, the hypotheses with their code readings and the human's calls, the prior-art verdicts, and any earlier draft. Fails if nothing has been measured yet.",
           {"project": PROJECT, "session_id": SESSION}, ["project", "session_id"]),
@@ -198,7 +220,17 @@ def _call(name: str, args: dict):
     if name == "list_projects":
         return store.list_projects()
     if name == "create_project":
-        return store.create_project(args["name"], args.get("description", ""), args.get("domain_expertise", ""))
+        return store.create_project(args["name"], args.get("description", ""), args.get("domain_expertise", ""), args.get("sources_mode", "links"))
+    if name == "add_sources":
+        return sources.add(args["project"], args.get("items") or [])
+    if name == "list_sources":
+        return {"mode": sources.mode(args["project"]), "sources": sources.listing(args["project"])}
+    if name == "read_source":
+        return sources.read(args["project"], args["source_id"], args.get("query", ""))
+    if name == "remove_source":
+        return sources.remove(args["project"], args["source_id"])
+    if name == "set_sources_mode":
+        return sources.set_mode(args["project"], args["mode"])
     if name == "get_project_context":
         return store.project_context(args["project"])
     if name == "verify_citations":
@@ -258,6 +290,8 @@ def _call(name: str, args: dict):
         return paper.inputs(args["project"], args["session_id"])
     if name == "save_paper":
         return paper.save(args["project"], args["session_id"], args.get("title", ""), args.get("sections"), args.get("authors", ""))
+    if name == "save_protocol":
+        return experiment.save_protocol(args["project"], args["session_id"], args.get("files") or [], args.get("setting", ""))
     if name == "get_experiment_spec":
         return experiment.spec(args["project"], args["session_id"])
     if name == "save_experiment_code":

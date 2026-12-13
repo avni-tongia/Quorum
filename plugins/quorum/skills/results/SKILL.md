@@ -1,14 +1,14 @@
 ---
 name: results
 description: Bring an experiment's results back into a Quorum session — the results file is checked against the approved benchmark plan by code, and the panel weighs the real numbers in a follow-up round.
-argument-hint: <project> <session-id> <path-to-results.json> [your notes on the run]
+argument-hint: <project> <session-id> <path to results.json or data_sheet.csv> [your notes on the run]
 disable-model-invocation: true
 allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__attach_results mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page
 ---
 
 # Bring results back to a Quorum session
 
-Arguments: `$ARGUMENTS`. They are the project, the session id, the path to the experiment's `results/results.json`, and optionally the researcher's own notes on the run (everything after the path), such as a crashed seed or a changed setting. If the first three are missing, ask for them and stop.
+Arguments: `$ARGUMENTS`. They are the project, the session id, the path to the experiment's `results/results.json` or a filled `data_sheet.csv` (Quorum computes the results from the sheet by code), and optionally the researcher's own notes on the run (everything after the path), such as a crashed seed or a changed setting. If the first three are missing, ask for them and stop.
 
 1. Call `attach_results` with `results_path`, and `note` set to the researcher's notes, verbatim, if they gave any.
    - **If it returns `matched: false`:** show the problems it lists and stop. Nothing was recorded. Usually the file's benchmark or condition names were changed from the results contract.

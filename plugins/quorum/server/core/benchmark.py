@@ -19,6 +19,23 @@ from typing import List, Optional, Tuple
 MAX_BENCHMARKS = 6
 MAX_CONDITIONS = 16
 ROLES = ("baseline", "treatment", "ablation", "reference")
+STUDY_TYPES = ("computational", "lab", "human", "field")
+# What the plan's fields are called on screen, by study type. The saved keys never change.
+WORDS = {
+    "computational": {"measures": "Benchmarks", "measure": "Benchmark", "source": "Dataset", "sample": "Split / size", "cost": "Compute",
+                      "replicates": "Seeds", "after": "code"},
+    "other": {"measures": "Measures", "measure": "Measure", "source": "Data source", "sample": "Sample", "cost": "Cost",
+              "replicates": "Replicates", "after": "protocol"},
+}
+SHEET_COLUMNS = ("measure", "condition", "unit_id", "replicate", "value", "notes")
+
+
+def words(plan: Optional[dict]) -> dict:
+    return WORDS["computational" if (plan or {}).get("study_type", "computational") == "computational" else "other"]
+
+
+def is_computational(plan: Optional[dict]) -> bool:
+    return (plan or {}).get("study_type", "computational") == "computational"
 
 
 # ---------------------------------------------------------------- plan shape
@@ -85,8 +102,12 @@ def normalize_plan(raw: Optional[dict]) -> dict:
         if t and b and t != b:
             comparisons.append({"treatment": t, "baseline": b, "test": comp["test"]})
 
+    study = _s(raw.get("study_type"), 20).lower()
     plan = {
         "applicable": bool(applicable),
+        "study_type": study if study in STUDY_TYPES else "computational",
+        "design": _s(raw.get("design"), 4000),
+        "ethics_and_safety": _strings(raw.get("ethics_and_safety")),
         "why_not": _s(raw.get("why_not"), 4000),
         "objective": _s(raw.get("objective"), 4000),
         "benchmarks": benchmarks,
@@ -107,7 +128,7 @@ def normalize_plan(raw: Optional[dict]) -> dict:
     return plan
 
 
-PLAN_KEYS = ("applicable", "why_not", "objective", "benchmarks", "conditions", "literature_baselines", "compute_axis",
+PLAN_KEYS = ("applicable", "study_type", "design", "ethics_and_safety", "why_not", "objective", "benchmarks", "conditions", "literature_baselines", "compute_axis",
              "statistics", "planned_comparisons", "reporting", "success_criteria", "validity_checks", "risks_to_validity", "notes")
 ITEM_KEYS = {
     "benchmarks": ("name", "measures", "dataset", "split_and_size", "metric"),
@@ -144,6 +165,13 @@ def plan_problems(raw: Optional[dict]) -> List[str]:
         problems.append(f"benchmarks with no 'metric': {', '.join(unmeasured)}")
     if not plan["success_criteria"]:
         problems.append("no 'success_criteria'")
+    if raw.get("study_type") and str(raw["study_type"]).lower() not in STUDY_TYPES:
+        problems.append(f"'study_type' must be one of {', '.join(STUDY_TYPES)}")
+    if not is_computational(plan):
+        if not plan["design"]:
+            problems.append("a lab, human or field study needs 'design': randomisation, blinding, controls and how the sample size was set")
+        if not plan["ethics_and_safety"]:
+            problems.append("a lab, human or field study needs 'ethics_and_safety': the approvals needed and safety constraints (say 'none needed' and why, if so)")
     if isinstance(raw.get("planned_comparisons"), list) and len(plan["planned_comparisons"]) < min(len(raw["planned_comparisons"]), 12):
         problems.append("some 'planned_comparisons' name a condition that is not in 'conditions'")
     return problems
@@ -162,9 +190,10 @@ def plan_markdown(plan: Optional[dict]) -> str:
         return ""
     if not plan.get("applicable"):
         return f"No benchmark applies: {plan.get('why_not') or 'not stated'}"
-    lines = [f"Objective: {plan['objective']}", "", "Benchmarks:"]
+    w = words(plan)
+    lines = [f"Study type: {plan.get('study_type', 'computational')}", f"Objective: {plan['objective']}", "", f"{w['measures']}:"]
     for b in plan["benchmarks"]:
-        lines.append(f"- {b['name']}: {b['measures']} | dataset: {b['dataset']} | split/size: {b['split_and_size']} | metric: {b['metric']}")
+        lines.append(f"- {b['name']}: {b['measures']} | {w['source'].lower()}: {b['dataset']} | {w['sample'].lower()}: {b['split_and_size']} | metric: {b['metric']}")
     lines += ["", "Conditions:"]
     for c in plan["conditions"]:
         lines.append(f"- {c['name']} ({c['role']}): {c['description']}")
@@ -172,8 +201,12 @@ def plan_markdown(plan: Optional[dict]) -> str:
         lines += ["", "Baselines from the literature:"]
         for b in plan["literature_baselines"]:
             lines.append(f"- {b['name']} ({b['source'] or 'no source'}): reported value {b['reported_value'] or 'not stated in the sources found'}")
+    if plan.get("design"):
+        lines += ["", f"Design: {plan['design']}"]
+    if plan.get("ethics_and_safety"):
+        lines += ["", "Ethics and safety:"] + [f"- {e}" for e in plan["ethics_and_safety"]]
     if plan["compute_axis"]:
-        lines += ["", "Compute / memory axis to report alongside accuracy: " + "; ".join(plan["compute_axis"])]
+        lines += ["", f"{w['cost']} to report alongside the results: " + "; ".join(plan["compute_axis"])]
     if plan["statistics"]:
         lines += ["", f"Statistics: {plan['statistics']}"]
     if plan["planned_comparisons"]:
@@ -269,6 +302,62 @@ Also write `results/REPORT.md` containing:
 {reporting}
 
 When you are done, bring `results/results.json` (and `REPORT.md`) back to Quorum: open this session and use **Continue session**."""
+
+
+# ------------------------------------------------------------- the data sheet
+def data_sheet_csv(plan: dict, rows_per_cell: int = 1) -> str:
+    """A blank sheet for studies whose data people record by hand: one row per observation.
+    The measure and condition names are copied from the plan exactly."""
+    import csv
+    import io
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(SHEET_COLUMNS)
+    for b, c in cells(plan):
+        for _ in range(rows_per_cell):
+            writer.writerow([b, c, "", "1", "", ""])
+    return out.getvalue()
+
+
+def looks_like_sheet(text: str) -> bool:
+    first = (text or "").lstrip("\ufeff").splitlines()[0].lower() if (text or "").strip() else ""
+    return first.replace(" ", "").startswith("measure,condition")
+
+
+def results_from_sheet(text: str, plan: dict) -> Tuple[str, List[str]]:
+    """A filled data sheet turned into a results file by code: per cell, the mean over units
+    (replicates of a unit averaged first), a 95% bootstrap interval and n; comparisons as
+    paired differences over shared units. Returns (results JSON, problems)."""
+    import contextlib
+    import csv
+    import io
+    import tempfile
+    from pathlib import Path
+    from . import runtime_quorum_run
+    problems, rows = [], list(csv.DictReader(io.StringIO(text.lstrip("\ufeff"))))
+    with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):  # stdout is the MCP channel
+        Path(tmp, "results_template.json").write_text(json.dumps(results_template(plan)))
+        run = runtime_quorum_run.Run(root=tmp)
+        names = {(_key(b), _key(c)): (b, c) for b, c in cells(plan)}
+        for i, row in enumerate(rows, start=2):
+            row = {(k or "").strip().lower(): (v or "").strip() for k, v in row.items()}
+            if not row.get("value"):
+                continue
+            cell = names.get((_key(row.get("measure")), _key(row.get("condition"))))
+            if not cell:
+                problems.append(f"row {i}: '{row.get('measure')}' x '{row.get('condition')}' is not in the approved plan")
+                continue
+            try:
+                value = float(row["value"].rstrip("%"))
+            except ValueError:
+                problems.append(f"row {i}: value {row['value']!r} is not a number")
+                continue
+            unit = row.get("unit_id") or f"row{i}"
+            replicate = row.get("replicate") or "1"
+            run.record(cell[0], cell[1], unit, value, seed=int(replicate) if replicate.isdigit() else replicate)
+        path = run.finish(notes="Built by Quorum from your data sheet: units are the sheet's unit_id, replicates its replicate column.")
+        result = json.loads(Path(path).read_text())
+    return json.dumps(result), problems
 
 
 # ------------------------------------------------------------- reading results
@@ -431,7 +520,7 @@ def results_markdown(plan: dict, parsed: dict) -> str:
     compute_cols = plan.get("compute_axis", [])
     blocks = []
     for b in plan.get("benchmarks", []):
-        head = ["Condition", "Result", "CI", "n", "Seeds"] + [_esc(c) for c in compute_cols]
+        head = ["Condition", "Result", "CI", "n", words(plan)["replicates"]] + [_esc(c) for c in compute_cols]
         rows = [f"### {_esc(b['name'])} — {_esc(b['metric'] or 'metric not stated')}", "", "| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
         for cond in plan["conditions"]:
             c = by_cell.get((_key(b["name"]), _key(cond["name"])))

@@ -343,7 +343,9 @@ def _level_bar(record: dict) -> str:
 
 def _verdict(w: dict) -> str:
     if w.get("verified"):
-        return '<span class="pill good">✓ found in a paper index</span>'
+        return '<span class="pill good">✓ found in a paper index</span>' + (' <span class="pill">in your sources</span>' if w.get("in_library") else "")
+    if w.get("in_library"):
+        return '<span class="pill">your file</span>'
     if w.get("checked"):
         return '<span class="pill bad">✗ could not verify</span>'
     return '<span class="pill wait">not checked</span>'
@@ -487,19 +489,21 @@ def session_html(record: dict, run: str = "") -> str:
 
     bars = chartview.build(record)
     designer = _by("Tinker", "Designed by Tinker")
+    plan_name = "Benchmark plan" if benchmark.is_computational(plan) else f"Study plan · {plan.get('study_type')}"
     if bars and not plan:
-        sections.append(("plan", "Benchmark plan", designer + bars))
+        sections.append(("plan", plan_name, designer + bars))
     if plan:
         if plan.get("applicable") is False:
-            body = f'<p>No benchmark applies. {inline(plan.get("why_not", ""))}</p>'
+            body = f'<p>No experiment applies. {inline(plan.get("why_not", ""))}</p>'
         else:
             body = f'<div class="position">{inline(plan.get("objective", ""))}</div>'
-            first = ["conditions", "benchmarks", "decision_criteria", "success_criteria"]
-            body += "".join(_block(str(k).replace("_", " ").capitalize(), plan[k], True) for k in first if k in plan)
-            rest = "".join(_block(str(k).replace("_", " ").capitalize(), v, True) for k, v in plan.items() if k not in first + ["applicable", "objective", "why_not"])
+            first = ["conditions", "benchmarks", "design", "ethics_and_safety", "decision_criteria", "success_criteria"]
+            label = {"benchmarks": benchmark.words(plan)["measures"], "ethics_and_safety": "Ethics and safety", "compute_axis": benchmark.words(plan)["cost"]}
+            body += "".join(_block(label.get(k) or str(k).replace("_", " ").capitalize(), plan[k], True) for k in first if plan.get(k))
+            rest = "".join(_block(label.get(k) or str(k).replace("_", " ").capitalize(), v, True) for k, v in plan.items() if k not in first + ["applicable", "objective", "why_not", "study_type"])
             if rest:
                 body += f"<details><summary>Statistics, baselines, checks and everything else</summary>{rest}</details>"
-        sections.append(("plan", "Benchmark plan", f'{designer}{bars}<h3>The plan in detail</h3><div class="card">{body}</div>'))
+        sections.append(("plan", plan_name, f'{designer}{bars}<h3>The plan in detail</h3><div class="card">{body}</div>'))
 
     mapped = mapview.build(record, _hyp_state)
     if lit and not mapped:

@@ -59,7 +59,7 @@ def project_dir(name: str, must_exist: bool = True) -> Path:
     return path
 
 
-def create_project(name: str, description: str, domain_expertise: str = "") -> dict:
+def create_project(name: str, description: str, domain_expertise: str = "", sources_mode: str = "links") -> dict:
     path = project_dir(name, must_exist=False)
     if (path / "project.json").exists():
         raise ValueError(f"A project named '{name}' already exists.")
@@ -67,6 +67,7 @@ def create_project(name: str, description: str, domain_expertise: str = "") -> d
         "name": name,
         "description": " ".join((description or "").split()) or "(no description yet)",
         "domain_expertise": " ".join((domain_expertise or "").split()) or "general research methodology",
+        "sources_mode": sources_mode if sources_mode in ("copies", "links") else "links",
         "created": _now(),
     }
     _write_json(path / "project.json", project)
@@ -145,7 +146,7 @@ def list_sessions(project: str) -> List[dict]:
             continue
         out.append(
             {"id": record.get("id"), "question": record.get("question", ""), "status": record.get("status", ""),
-             "title": record.get("title", ""), "updated": record.get("updated", ""), "rounds": len(record.get("rounds", [])), "decisions": len(record.get("decisions", []))}
+             "title": record.get("title", ""), "study_type": (record.get("benchmark_plan") or {}).get("study_type", ""), "updated": record.get("updated", ""), "rounds": len(record.get("rounds", [])), "decisions": len(record.get("decisions", []))}
         )
     return sorted(out, key=lambda s: s["updated"], reverse=True)
 
@@ -321,9 +322,21 @@ def session_page(project: str, session_id: Optional[str] = None) -> Path:
 
 def apply_verification(record: dict) -> None:
     """Whether a cited work exists is decided here, by searching paper indexes — never by the model."""
+    from . import sources
     lit = record.get("literature") or {}
     for work in lit.get("works", []) if isinstance(lit.get("works"), list) else []:
-        if isinstance(work, dict) and work.get("citation"):
+        if not isinstance(work, dict):
+            continue
+        if work.get("source_id") and record.get("project"):  # one of the researcher's own sources
+            try:
+                e = sources.get(record["project"], work["source_id"])
+            except ValueError:
+                work.pop("source_id")
+            else:
+                work.update(verified=e["verified"], checked=True, in_library=True, verified_by=e["verified_by"] or "your sources",
+                            verified_link=e["verified_link"] or e["url"], verified_as=sources.citation(e))
+                continue
+        if work.get("citation"):
             work.update(citations.check(work["citation"]))
     for item in record.get("prior_art", []) if isinstance(record.get("prior_art"), list) else []:
         if isinstance(item, dict) and item.get("closest_prior_work") and "none found" not in item["closest_prior_work"].lower():
@@ -418,9 +431,17 @@ def save_experiment_prompt(project: str, session_id: str, prompt_markdown: str, 
 
 def attach_results(project: str, session_id: str, results_text: str, filename: str = "results.json",
                    decision_n: Optional[int] = None, note: str = "") -> dict:
-    """Reads a results file back by code and checks it against the approved plan."""
+    """Reads a results file back by code and checks it against the approved plan. A filled
+    data sheet (CSV) is first turned into a results file by code."""
     record = load_session(project, session_id)
     decisions = record.get("decisions", [])
+    sheet_problems = []
+    if benchmark.looks_like_sheet(results_text):
+        d = _decision(record, decision_n)
+        if not (d.get("plan") or {}).get("applicable"):
+            raise ValueError("This decision has no plan to read a data sheet against.")
+        results_text, sheet_problems = benchmark.results_from_sheet(results_text, d["plan"])
+        decision_n = d["n"]
     if decision_n is not None:
         d = _decision(record, decision_n)
         plan = d.get("plan") or {}
@@ -460,7 +481,7 @@ def attach_results(project: str, session_id: str, results_text: str, filename: s
         "coverage": benchmark.coverage_line(parsed),
         "results_table": table,
         "decision_criteria": benchmark.criteria_text(plan),
-        "problems": parsed["problems"],
+        "problems": sheet_problems + parsed["problems"],
         "note_from_researcher": str(note or "").strip()[:3000],
         "hypothesis_readings": knowledge.readings_markdown(record),
     }

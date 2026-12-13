@@ -11,6 +11,7 @@ import math
 import os
 import re
 import time
+import urllib.parse
 from pathlib import Path
 from typing import List, Optional
 
@@ -107,34 +108,102 @@ def _cache_path() -> Path:
     return citations._cache_path().with_name("numbers.json")
 
 
+def _doi(work: dict) -> str:
+    for raw in (work.get("verified_link"), work.get("link"), work.get("citation")):
+        m = re.search(r"(?:doi:\s*|doi\.org/)(10\.\d{4,9}/\S+)", str(raw or ""), re.I)
+        if m:
+            return m.group(1).rstrip(".,;)")
+    return ""
+
+
+def _web_text(work: dict, project: str) -> str:
+    """Free full text for a paper that isn't on arXiv: the open-access copy OpenAlex lists,
+    then Europe PMC. What is fetched joins the project's library as a link and its text."""
+    from . import sources
+    tried = []
+    if work.get("oa_url"):
+        try:
+            data = citations._get(work["oa_url"])
+            pages = sources.read_bytes(data, "pdf" if data[:5] == b"%PDF-" else "html")["pages"] or []
+            if sum(map(len, pages)) >= sources.MIN_TEXT:
+                sources.remember_found(project, work["oa_url"], pages, data, {**work, "title": work.get("verified_as") or work.get("citation", "")})
+                return "\f".join(pages)
+        except Exception as e:
+            tried.append(e)
+    doi = _doi(work)
+    if doi:
+        try:
+            found = json.loads(citations._get("https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + urllib.parse.urlencode(
+                {"query": f'DOI:"{doi}"', "format": "json", "resultType": "lite"})))
+            hit = next((r for r in found.get("resultList", {}).get("result", []) if r.get("pmcid") and r.get("isOpenAccess") == "Y"), None)
+            if hit:
+                url = f"https://www.ebi.ac.uk/europepmc/webservices/rest/{hit['pmcid']}/fullTextXML"
+                body = _plain(citations._get(url).decode("utf-8", "replace"))
+                sources.remember_found(project, url, [body], None, {**work, "title": hit.get("title", "")})
+                return body
+        except Exception as e:
+            tried.append(e)
+    if tried:
+        raise tried[0]
+    return ""
+
+
+def _source_for(work: dict, project: str):
+    """(cache key, how to get the text) for a work, best source first: the researcher's own
+    library, arXiv, then free full text on the web. (None, None) when there is nothing to read."""
+    from . import sources
+    if project:
+        try:
+            title = (re.search(r"[\"“]([^\"”]{8,})[\"”]", work.get("citation", "")) or [None, ""])[1]
+            hit = sources.get(project, work["source_id"]) if work.get("source_id") else sources.find(
+                project, doi=_doi(work), arxiv=arxiv_id(work), url=work.get("oa_url", ""), title=title or work.get("verified_as", ""))
+            if hit and hit["readable"]:
+                return f"lib:{project}/{hit['id']}", lambda: sources.text(project, hit["id"])
+        except ValueError:
+            pass
+    ident = arxiv_id(work)
+    if ident:
+        return ident, ident
+    if work.get("oa_url") or _doi(work):
+        return f"web:{work.get('oa_url') or _doi(work)}", lambda: _web_text(work, project)
+    return None, None
+
+
+NO_TEXT = "no free full text was found; add the paper to this project's sources to check it"
+
+
 def check_numbers(record: dict, fetch=_paper_text) -> None:
     """Writes each reported number's check into the record. Whatever the model put there is replaced."""
     entries = _dicts(record.get("reported_results"))
     works = _dicts((record.get("literature") or {}).get("works"))
+    project = record.get("project", "")
     try:
         cache = json.loads(_cache_path().read_text())
     except (OSError, json.JSONDecodeError):
         cache = {}
     pages, started = {}, time.monotonic()
     for raw, r in zip(entries, normalize_reported(record)):
-        ident = arxiv_id(works[r["work"] - 1]) if 0 < r["work"] <= len(works) else ""
-        if r["value"] is None or not ident:
-            raw["check"] = {"status": "unchecked", "note": "only arXiv papers can be checked automatically" if r["value"] is not None else "no number"}
+        key_src, how = _source_for(works[r["work"] - 1], project) if 0 < r["work"] <= len(works) else (None, None)
+        if r["value"] is None or not key_src:
+            raw["check"] = {"status": "unchecked", "note": NO_TEXT if r["value"] is not None else "no number"}
             continue
-        key = f"{ident}|{r['value']:g}|{_squash(r['quote'])}"
+        key = f"{key_src}|{r['value']:g}|{_squash(r['quote'])}"
         if key not in cache:
-            if ident not in pages:
+            if key_src not in pages:
                 if time.monotonic() - started > CHECK_BUDGET_SECONDS:
                     raw["check"] = {"status": "unchecked", "note": "not reached this time; it is checked on the next save"}
                     continue
                 try:
-                    pages[ident] = fetch(ident)
+                    pages[key_src] = how() if callable(how) else fetch(how)
                 except Exception as e:
-                    pages[ident] = e
-            if isinstance(pages[ident], Exception):
-                raw["check"] = {"status": "unchecked", "note": f"the paper could not be fetched ({type(pages[ident]).__name__})"}
+                    pages[key_src] = e
+            if isinstance(pages[key_src], Exception):
+                raw["check"] = {"status": "unchecked", "note": f"the paper could not be fetched ({type(pages[key_src]).__name__})"}
                 continue
-            cache[key] = judge(pages[ident], r["value"], r["quote"])
+            if not pages[key_src]:
+                raw["check"] = {"status": "unchecked", "note": NO_TEXT}
+                continue
+            cache[key] = judge(pages[key_src], r["value"], r["quote"])
         raw["check"] = cache[key]
     if cache:
         path = _cache_path()

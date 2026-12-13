@@ -3,10 +3,10 @@ name: literature
 description: Run just the literature part for a question: Lexi maps prior work as a connected map of topics, papers, gaps and hypotheses, with the published numbers to beat. No discussion, no recommendation.
 argument-hint: <project> <question>   |   <project> <session-id> [guidance]
 disable-model-invocation: true
-allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page
+allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source
 ---
 
-Arguments: `$ARGUMENTS`: a project, then either a question (a new session) or the id of a session that already exists (add the literature to it).
+Arguments: `$ARGUMENTS`: a project, then either a question (a new session) or the id of a session that already exists (add the literature to it). If it contains `type:computational`, `type:lab`, `type:human` or `type:field`, that is the study type: remove it from the question and pass it on as the research skill describes.
 
 Read `${CLAUDE_PLUGIN_ROOT}/skills/research/SKILL.md` and follow its **Rules for every step**, **The reading level**, **How it looks in the chat** and **1. Start**. If the second argument is exactly one session id that `get_session` finds, use that session; otherwise it is a new question.
 

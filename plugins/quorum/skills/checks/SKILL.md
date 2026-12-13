@@ -3,7 +3,7 @@ name: checks
 description: Run just the checks: Lexi looks for prior work on each direction under consideration and says what is new; Verity confirms or flags the claims made. Nothing else.
 argument-hint: <project> <question>   |   <project> <session-id> [guidance]
 disable-model-invocation: true
-allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page
+allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source
 ---
 
 Arguments: `$ARGUMENTS`: a project, then either a direction written as a question (a new session) or the id of a session that already exists (check what it contains).
