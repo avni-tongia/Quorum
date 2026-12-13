@@ -72,7 +72,7 @@ nav a.on .face,nav a:hover .face{box-shadow:0 0 0 3px color-mix(in srgb,var(--c)
 .r .bubble{border-radius:18px 4px 18px 18px}.bubble ul{margin:6px 0 2px}
 details{margin-top:10px}summary{cursor:pointer;color:#4f46e5;font-size:14px;font-weight:600}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px;margin:8px 0}
-th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid #eee}th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280}
+th,td{text-align:left;vertical-align:top;padding:9px 12px;border-bottom:1px solid #eee}.hyps td.position{font-size:14.5px;min-width:220px}.hyps td:first-child{white-space:nowrap}.hyps td p{margin:0 0 6px}th{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:#6b7280}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}.two .card{margin:0}
 .work{padding:12px 0;border-bottom:1px solid #f0f0f2}.work:last-child{border:0}
 footer{margin-top:52px;color:#6b7280;font-size:13px;border-top:1px solid #eee;padding-top:16px}
@@ -379,26 +379,35 @@ def _hyp_state(h: dict):
 
 
 def hypotheses_cards(record: dict) -> str:
-    out = []
+    """The hypotheses as one table: each one, when to accept or reject it, how it is tested, and, once results are in, what they show."""
+    rows, settled = [], False
     for h in knowledge.hypotheses_view(record):
         _, pill = _hyp_state(h)
         key = f"hyp.{h['id']}"
         fixed = ' <span class="pill">fixed at approval</span>' if h["fixed"] else ""
-        compare = ""
+        test = ""
         if h["treatment"] and h["baseline"]:
             on = f" on {', '.join(h['benchmarks'])}" if h["benchmarks"] else ""
-            compare = f'<p class="muted">Test: {escape(h["treatment"])} against {escape(h["baseline"])}{escape(on)}</p>'
-        reading = ""
+            test = f'{escape(h["treatment"])} against {escape(h["baseline"])}{escape(on)}'
+        result = ""
         if h["reading"]:
-            reading = (f'<h3>What the results show: {escape(h["reading"]["verdict"])}</h3>{value(h["reading"]["lines"])}'
-                       '<p class="muted">A conservative comparison of the reported intervals, not the plan\'s statistical test.</p>')
-        reason = f'<p><b>Your reason:</b> {inline(h["call"]["reason"])}</p>' if h["call"] and h["call"].get("reason") else ""
-        out.append(f'<div class="card"><b>{escape(h["id"])}</b> {pill}{fixed}<div class="position" style="margin-top:8px">{_voiced(record, key + ".statement", h["statement"], inline)}</div>'
-                   f'<div class="two" style="margin-top:10px"><div><span class="pill good">Accept if</span>{_voiced(record, key + ".accept_if", h["accept_if"], prose)}</div>'
-                   f'<div><span class="pill bad">Reject if</span>{_voiced(record, key + ".reject_if", h["reject_if"], prose)}</div></div>{compare}{reading}{reason}</div>')
-    if out and any(d.get("results") for d in record.get("decisions", [])):  # settled against results, never before
-        out.append('<p class="muted">To settle one, reply for example <code>accept H1</code> or <code>reject H2 because …</code></p>')
-    return "".join(out)
+            result = f'<b>{escape(h["reading"]["verdict"])}</b>{value(h["reading"]["lines"])}'
+        if h["call"] and h["call"].get("reason"):
+            result += f'<p><b>Your reason:</b> {inline(h["call"]["reason"])}</p>'
+        settled = settled or bool(result)
+        rows.append((f'<td><b>{escape(h["id"])}</b><br>{pill}{fixed}</td><td class="position">{_voiced(record, key + ".statement", h["statement"], inline)}</td>'
+                     f'<td>{_voiced(record, key + ".accept_if", h["accept_if"], prose)}</td><td>{_voiced(record, key + ".reject_if", h["reject_if"], prose)}</td>'
+                     f'<td>{test}</td>', result))
+    if not rows:
+        return ""
+    head = "<th></th><th>Hypothesis</th><th>Accept if</th><th>Reject if</th><th>Test</th>" + ("<th>What the results show</th>" if settled else "")
+    body = "".join(f"<tr>{cells}{f'<td>{result}</td>' if settled else ''}</tr>" for cells, result in rows)
+    out = f'<div class="card"><div class="scroll"><table class="hyps"><tr>{head}</tr>{body}</table></div>'
+    if settled:
+        out += '<p class="muted">The results column is a conservative comparison of the reported intervals, not the plan\'s statistical test.</p>'
+    if any(d.get("results") for d in record.get("decisions", [])):  # settled against results, never before
+        out += '<p class="muted">To settle one, reply for example <code>accept H1</code> or <code>reject H2 because …</code></p>'
+    return out + "</div>"
 
 
 def glossary_list(entries: list) -> str:
