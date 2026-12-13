@@ -31,10 +31,7 @@ label.f{display:block;margin:12px 0 4px;font-weight:600;font-size:13.5px}
 /* faces */
 .face{width:46px;height:46px;border-radius:50%;display:block}.face.s{width:30px;height:30px}
 /* stages */
-.stages{display:flex;gap:6px;margin:18px 0}.stage{flex:1 1 0;min-width:0;white-space:nowrap;text-overflow:ellipsis;border-radius:12px;padding:9px 10px;background:#f7f7f9;color:var(--muted);font-size:13px;font-weight:600;position:relative;overflow:hidden}
-.stage.done{background:#ecfdf3;color:#166534}.stage.done:before{content:"✓ "}.stage.on{background:#eef2ff;color:#3730a3}
-.stage.on:after{content:"";position:absolute;left:0;bottom:0;height:3px;width:40%;background:#4f46e5;animation:slide 1.4s ease-in-out infinite}
-@keyframes slide{0%{left:-40%}100%{left:100%}}
+
 /* cast */
 .cast{display:flex;gap:8px;margin:6px 0 4px}.member{flex:1 1 0;min-width:0;max-width:92px;text-align:center;font-size:12px}.member b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .member .ring{width:58px;height:58px;border-radius:50%;margin:0 auto 4px;display:grid;place-items:center;position:relative;opacity:.45;transition:.2s}
@@ -46,7 +43,7 @@ label.f{display:block;margin:12px 0 4px;font-weight:600;font-size:13.5px}
 /* report: every section folds */
 .sec{margin:22px 0 8px;scroll-margin-top:8px}.sec>summary{display:flex;align-items:center;gap:10px;cursor:pointer;list-style:none;color:var(--muted)}.sec>summary::-webkit-details-marker{display:none}
 .sec>summary h2{margin:0;font-size:12px}.sec>summary:before{content:"▾";transition:transform .15s}.sec:not([open])>summary:before{transform:rotate(-90deg)}.sec>summary:after{content:"";flex:1;height:1px;background:var(--line)}
-.working #mapbox,.working #feed,.working #act{display:none}
+.working #act{display:none}
 .msg{display:flex;gap:11px;margin:14px 0;max-width:86%}.msg.r{flex-direction:row-reverse;margin-left:auto}.msg .face{flex:0 0 46px}
 .bubble{background:color-mix(in srgb,var(--c) 7%,#fff);border:1px solid color-mix(in srgb,var(--c) 22%,#fff);border-radius:4px 18px 18px 18px;padding:11px 16px;min-width:0}
 .r .bubble{border-radius:18px 4px 18px 18px}@keyframes rise{from{opacity:0;transform:translateY(8px)}}
@@ -126,3 +123,16 @@ blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid #d4d4d8;color:#3f
 .tl .sub{font-size:12.5px;padding:3px 6px}.tl .sub i{flex-basis:8px;height:8px;margin:0 3px}.tl .sub .face{flex:0 0 20px;width:20px;height:20px;margin:0 -3px;border-radius:50%}
 .tl button:hover{color:var(--ink)}.tl button:hover i,.tl button.on i{background:var(--c);box-shadow:0 0 0 4px color-mix(in srgb,var(--c) 18%,transparent)}
 .tl button.on{color:var(--ink);font-weight:700}.tl button.on .face,.tl button:hover .face{box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 40%,transparent)}
+
+/* progress along the top: each step a dot on one line, a link to its output once there is one */
+.track{list-style:none;display:flex;margin:18px 0 10px;padding:0}
+.track li{flex:1 1 0;min-width:0;position:relative}.track li:before{content:"";position:absolute;left:-50%;right:50%;top:10px;height:2px;background:#e5e7eb}.track li:first-child:before{display:none}
+.track li.done:before,.track li.on:before{background:#16a34a}
+.track button{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;border:0;background:none;padding:0 2px;color:#9ca3af;font:inherit;font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;cursor:pointer;position:relative;z-index:1}
+.track button:disabled{cursor:default}.track span{max-width:100%;overflow-wrap:anywhere}
+.track i{width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid #d4d4d8;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}
+.track .done button{color:#166534}.track .done i{background:#16a34a;border-color:#16a34a}.track .done i:before{content:"✓"}
+.track .on button{color:#3730a3}.track .on i{border-color:#4f46e5;background:#4f46e5;animation:beat 1.4s ease-out infinite}
+.track button:not(:disabled):hover span{text-decoration:underline}
+@keyframes beat{0%{box-shadow:0 0 0 0 rgba(79,70,229,.45)}100%{box-shadow:0 0 0 9px rgba(79,70,229,0)}}
+.member small{display:block;color:var(--muted);font-size:11px;line-height:1.25}

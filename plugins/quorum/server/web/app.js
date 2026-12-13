@@ -14,6 +14,8 @@ var PARTS = [["all", "The whole session", "literature, discussion, checks, a rec
   ["discuss", "Just the discussion", "independent takes, then a debate", "Discussion"],
   ["checks", "Just the checks", "prior art on the directions, and a fact-check", "Checks"],
   ["benchmark", "Just the experiment plan", "the experiment, its conditions and the bars to clear", "Experiment plan"]];
+var STAGE_AT = {literature: ["papers", "s-map", "s-literature-1"], takes: ["r1", "debate", "s-takes-1"], discussion: ["r1-talk", "debate", "s-discussion-1"],
+  checks: ["checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["act"], code: ["s-files-1", "s-code-1"], review: ["s-review-1"], paper: ["s-draft-1"]};  // where each stage's output is on the page
 var SCOPE_STAGES = {literature: ["literature"], discuss: ["takes", "discussion"], checks: ["checks"], benchmark: ["plan", "call"]};
 var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, toc: [], sig: "", timer: null, draft: blankDraft()};
 function blankDraft() { return {q: "", notes: "", name: "", desc: "", project: null, part: "all", level: "", files: [], links: "", keep: "links", stype: "unsure"}; }
@@ -338,9 +340,11 @@ function newQuestion() {
 function stop() { if (state.timer) clearTimeout(state.timer); state.timer = null; }
 function openRun(id) {
   stop(); state.run = id; state.events = []; state.next = 0; state.meta = null; toc(); state.sig = ""; state.open = {}; state.closed = {}; state.feedSig = ""; state.seen = 0; state.mapDone = false;
-  $("main").innerHTML = '<div id="head"></div><div class="stages" id="stages"></div><div class="cast" id="cast"></div><div id="act"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div>';
+  $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="act"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div>';
   state.recordSig = ""; state.record = false;
   $("main").onclick = function (e) {
+    var t = e.target.closest("#stages [data-at]");
+    if (t) { var at = t.getAttribute("data-at").split(" ").filter(function (x) { return $(x); })[0]; if (at) show(at); return; }
     var b = e.target.closest("[data-more]"); if (b) { state.open[b.getAttribute("data-more")] = !state.open[b.getAttribute("data-more")]; drawFeed(); }
   };
   poll();
@@ -401,14 +405,18 @@ function drawRun() {
     (running ? '<div class="row"><button class="btn" id="cancel">Stop</button></div>' : "");
   if (running) $("cancel").onclick = function () { api("/api/cancel", {run: m.id}); };
   var scope = m.scope || "all", shown = STAGES.filter(function (s) { return scope === "all" || (SCOPE_STAGES[scope] || []).indexOf(s[0]) >= 0 || d.stageSeen[s[0]] != null; });
-  var chips = shown.map(function (s) { return '<div class="stage ' + stageState(d, s[0]) + '">' + s[1] + "</div>"; });
-  ["code", "review", "paper"].forEach(function (k) { if (d.stageSeen[k] != null) chips.push('<div class="stage ' + (d.order.some(function (a) { return a.stage === k && a.state === "start"; }) ? "on" : "done") + '">' + STAGE_NAME[k] + "</div>"); });
-  $("stages").innerHTML = chips.join("");
+  var steps = shown.map(function (s) { return [s[0], s[1], stageState(d, s[0])]; });
+  ["code", "review", "paper"].forEach(function (k) { if (d.stageSeen[k] != null) steps.push([k, STAGE_NAME[k], d.order.some(function (a) { return a.stage === k && a.state === "start"; }) ? "on" : "done"]); });
+  var track = steps.map(function (s) {  // a step whose output is on the page is a link to it
+    var at = (STAGE_AT[s[0]] || []).filter(function (x) { return $(x); });
+    return '<li class="' + s[2] + '"><button type="button"' + (at.length && s[2] ? ' data-at="' + at.join(" ") + '"' : " disabled") + "><i></i><span>" + s[1] + "</span></button></li>";
+  }).join("");
+  if ($("stages").innerHTML !== track) $("stages").innerHTML = track;
   var cast = (scope === "all" ? ["lexi", "sage", "flint", "tinker", "verity"] : ["lexi", "sage", "flint", "tinker", "verity"].filter(function (w) { return d.order.some(function (a) { return a.who === w; }); })).concat(["quill", "orchestrator"]).map(function (w) {
     var mine = d.order.filter(function (a) { return a.who === w; }), working = mine.some(function (a) { return a.state === "start"; }), done = mine.length && !working;
     if (w === "orchestrator") { working = running && !d.order.some(function (a) { return a.state === "start"; }); done = !running; }
     var p = PEOPLE[w];
-    return '<div class="member ' + (working ? "working" : done ? "done" : "") + '" style="--c:' + p.c + '"><div class="ring">' + face(w) + "</div><b>" + p.n + "</b></div>";
+    return '<div class="member ' + (working ? "working" : done ? "done" : "") + '" style="--c:' + p.c + '"><div class="ring">' + face(w) + "</div><b>" + p.n + "</b><small>" + p.r + "</small></div>";
   });
   $("cast").innerHTML = cast.join("");
   loadRecord(m, running);
@@ -428,7 +436,7 @@ function loadRecord(m, running) {
     if (state.recordSig !== sig) return;
     state.record = true; state.feedSig = "";
     $("mapbox").innerHTML = ""; showRecord(v, m.project, m.session);
-    drawFeed();
+    drawFeed(); drawRun();
   }).catch(function () { state.record = false; });
 }
 var LEVEL_NAME = {newcomer: "New to the field", familiar: "Some background", expert: "Expert"};
