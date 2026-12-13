@@ -303,7 +303,12 @@ def _take(t: dict, record: dict, key: str) -> str:
     return (f'<article class="card take" style="--c:{colour}"><div class="who">{avatars.avatar(name)}<div><div class="name">{escape(str(name))}</div>'
             f'<div class="role">{role}</div></div>{_confidence(t.get("confidence"))}</div>'
             f'<div class="position">{_voiced(record, key + ".position", t.get("position", ""), _lines)}</div>'
-            f'{_voiced(record, key + ".reasoning", t.get("reasoning"), prose)}{more}</article>')
+            f'{_details(_voiced(record, key + ".reasoning", t.get("reasoning"), prose))}{more}</article>')
+
+
+def _details(html: str) -> str:
+    """A take's reasoning, folded under its position until you open it."""
+    return f'<details class="why"><summary>Details</summary>{html}</details>' if html else ""
 
 
 def _bubble(name, to, text, right: bool, record=None, key: str = "") -> str:
