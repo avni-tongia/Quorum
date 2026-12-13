@@ -721,8 +721,7 @@ def handler(app: App, port_of):
                 if url.path == "/api/session":
                     project, sid = str((query.get("project") or [""])[0]), str((query.get("session") or [""])[0])
                     record = store.load_session(project, sid)
-                    html, stops = page.session_fragment(record)
-                    return self._json(200, {"html": html, "stops": stops, "levels": level_state(project, sid, record), "question": record.get("question", ""), "status": record.get("status", "")})
+                    return self._json(200, {"html": page.session_fragment(record), "levels": level_state(project, sid, record), "question": record.get("question", ""), "status": record.get("status", "")})
                 if url.path == "/map.css":
                     return self._send(200, page.MAP_CSS.encode(), "text/css")
                 if url.path == "/avatars.svg":

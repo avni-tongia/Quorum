@@ -19,7 +19,7 @@ var STAGE_AT = {literature: ["papers", "s-map", "s-literature-1"], takes: ["r1",
   checks: ["checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["decision"], code: ["s-files-1", "s-code-1"], results: ["s-results-1"], review: ["s-review-1"], call2: ["decision"], paper: ["s-draft-1"]};  // where each stage's output is on the page
 var RECORD_ORDER = ["papers", "hypotheses", "debate", "checks", "answer", "plan", "decision"];  // the order things happened; your notes and the glossary go last
 var SCOPE_STAGES = {literature: ["literature"], discuss: ["takes", "discussion"], checks: ["checks"], benchmark: ["plan", "call"]};
-var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, toc: [], sig: "", timer: null, draft: blankDraft()};
+var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, sig: "", timer: null, draft: blankDraft()};
 function blankDraft() { return {q: "", notes: "", name: "", desc: "", project: null, part: "all", level: "", files: [], links: "", keep: "links", stype: "unsure"}; }
 var STUDY = [["computational", "Computational", "Run on a computer: ML, simulations, existing data. You get code."],
   ["lab", "Lab", "Materials or equipment: assays, bench tests. You get a protocol."],
@@ -106,11 +106,7 @@ function side() {
   if (state.editing) return;  // don't redraw under someone typing a new name
   var h = state.home, out = '<div class="top"><a class="brand" href="#/">Quorum</a><button type="button" class="btn mini" id="newp" title="Start a new project">' + ICON.plus + "Project</button></div>" +
     '<button class="btn primary" style="width:100%" id="newq">+ New question</button>';
-  if (state.toc.length) out += '<div class="proj">In this report</div><ol class="tl">' + state.toc.map(function (x) {
-    var who = String(x[1]).toLowerCase(), dot = x[2] && PEOPLE[who] ? face(who) : "<i></i>";
-    return '<li><button type="button" class="' + (x[2] || "") + '"' + (x[3] ? ' style="--c:' + esc(x[3]) + '"' : "") + ' data-go="' + esc(x[0]) + '">' + dot + "<span>" + esc(x[1]) + "</span></button></li>";
-  }).join("") + "</ol>";
-  if (!h) { $("side").innerHTML = out; bindSide(); spy(); return; }
+  if (!h) { $("side").innerHTML = out; bindSide(); return; }
   function row(attrs, href, title, full, sub, on) {
     return '<div class="srow' + (on ? " on" : "") + '"' + attrs + '><a class="item" href="' + href + '" title="' + esc(full) + '"><span class="t">' + esc(title) + "</span><small>" + sub + "</small></a>" + moreMenu("“" + title + "”") + "</div>";
   }
@@ -128,7 +124,7 @@ function side() {
     }).join("") || '<div class="muted" style="margin-left:10px">No questions yet</div>';
     out += '<a class="item srcs' + (state.sources === p.name ? " on" : "") + '" href="#/sources/' + encodeURIComponent(p.name) + '">Sources <small>' + (p.sources ? p.sources + (p.sources === 1 ? " paper" : " papers") : "none yet") + "</small></a>";
   });
-  $("side").innerHTML = out; bindSide(); spy();
+  $("side").innerHTML = out; bindSide();
   if (h.titling && !state.titleTimer) state.titleTimer = setTimeout(function () { state.titleTimer = null; refreshHome(); }, 4000);
 }
 function goNew(project) {
@@ -191,22 +187,6 @@ function show(id) {  // a section, or anything inside one: open what holds it, t
   el.scrollIntoView({behavior: "smooth", block: "start"});
 }
 document.addEventListener("click", function (e) { var a = e.target.closest("#main a[data-go]"); if (a) { e.preventDefault(); show(a.getAttribute("data-go")); } });
-function toc() {  // [id, title, sub?, colour?]: every section, and under the debate its rounds and who spoke
-  var list = [];
-  if (!(state.meta && state.meta.status === "running")) [].forEach.call(document.querySelectorAll("#main details.sec"), function (d) {
-    list.push([d.id, d.getAttribute("data-t")]);
-    if (d.id === "debate") (state.stops || []).forEach(function (s) { if ($(s[0])) list.push([s[0], s[1], /^r\d+$/.test(s[0]) ? "" : "sub", s[2]]); });
-  });
-  if (JSON.stringify(list) !== JSON.stringify(state.toc)) { state.toc = list; side(); }
-}
-function spy() {  // light up the section on screen
-  var links = [].slice.call(document.querySelectorAll("#side .tl [data-go]")), on = null;
-  links.forEach(function (a) { var t = $(a.getAttribute("data-go")); if (t && t.getClientRects().length && t.getBoundingClientRect().top < 140) on = a; });
-  if (links.length && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) on = links[links.length - 1];
-  links.forEach(function (a) { a.classList.toggle("on", a === (on || links[0])); });
-}
-addEventListener("scroll", spy, {passive: true});
-document.addEventListener("toggle", spy, true);
 function sec(key, title, html) {
   return '<details class="sec" id="s-' + key + '" data-t="' + title + '"' + (state.closed["s-" + key] ? "" : " open") + "><summary><h2>" + title + "</h2></summary>" + html + "</details>";
 }
@@ -228,7 +208,7 @@ function picked(name) { var el = document.querySelector("input[name=" + name + "
 
 function newQuestion() {
   stop(); var h = state.home || {projects: [], runs: [], claude: {found: true}};
-  state.run = null; state.meta = null; toc();
+  state.run = null; state.meta = null;
   var draft = state.draft, names = h.projects.map(function (p) { return p.name; }), recent = ((h.runs || [])[0] || {}).project;
   var project = draft.project != null ? draft.project : names.indexOf(recent) >= 0 ? recent : names[0] || "";  // "" is a new project
   function levelOf(name) { return (h.projects.filter(function (p) { return p.name === name; })[0] || {}).level || "familiar"; }
@@ -341,7 +321,7 @@ function newQuestion() {
 /* ---------------------------------------------------------------- run view */
 function stop() { if (state.timer) clearTimeout(state.timer); state.timer = null; }
 function openRun(id) {
-  stop(); state.run = id; state.events = []; state.next = 0; state.meta = null; toc(); state.sig = ""; state.open = {}; state.closed = {}; state.feedSig = ""; state.seen = 0; state.mapDone = false;
+  stop(); state.run = id; state.events = []; state.next = 0; state.meta = null; state.sig = ""; state.open = {}; state.closed = {}; state.feedSig = ""; state.seen = 0; state.mapDone = false;
   $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div><div id="act"></div><div id="tail" class="sv"></div>';
   state.recordSig = ""; state.record = false;
   $("main").onclick = function (e) {
@@ -425,7 +405,7 @@ function drawRun() {
   var sig = [m.status, m.waiting, d.approved, d.resultsIn, d.paperDone, state.events.filter(function (e) { return e.k === "error"; }).length].join("|");
   if (sig !== state.sig) { state.sig = sig; drawAct(d); }
   drawTrack(d, shown, running);
-  toc();
+ 
 }
 
 function drawTrack(d, shown, running) {
@@ -453,7 +433,7 @@ function loadRecord(m, running) {
 }
 var LEVEL_NAME = {newcomer: "New to the field", familiar: "Some background", expert: "Expert"};
 function showRecord(v, project, sid) {
-  state.stops = v.stops; $("record").innerHTML = v.html;
+  $("record").innerHTML = v.html;
   var sv = $("record").querySelector(".sv"), tail = $("tail") || sv;
   if ($("tail")) $("tail").innerHTML = "";  // in the order it happened: the plan, then your decision, then what followed
   if (sv) {
@@ -462,7 +442,7 @@ function showRecord(v, project, sid) {
     if (dec) { dec.setAttribute("data-t", "Checkpoint 1 · Your decision"); dec.querySelector("summary h2").textContent = "Checkpoint 1 · Your decision"; }
   }
   if (state.lv && $("lv-" + state.lv)) $("lv-" + state.lv).checked = true;  // keep the level you picked
-  wireMap($("record").querySelector(".graph")); toc();
+  wireMap($("record").querySelector(".graph"));
   var hint = document.querySelector("#record .levelbar .muted"), timer = null;
   function check(level) {  // only your level is written up front; another is written when you switch to it
     clearTimeout(state.lvTimer);
@@ -773,7 +753,7 @@ function embed(id, waited) {
 
 /* ---------------------------------------------------------------- a saved session with no live run */
 function openSession(project, sid) {
-  stop(); state.run = null; state.meta = null; state.record = false; toc(); side();
+  stop(); state.run = null; state.meta = null; state.record = false; side();
   $("main").innerHTML = '<div id="head"></div><div id="act"></div><div id="record"><p class="muted">Loading…</p></div>';
   api("/api/session?project=" + encodeURIComponent(project) + "&session=" + encodeURIComponent(sid)).then(function (v) {
     $("head").innerHTML = '<span class="pill wait">' + esc(v.status) + "</span> <span class='muted'>" + esc(project) + "</span><h1>" + esc(v.question) + "</h1>";
@@ -790,7 +770,7 @@ function openSession(project, sid) {
 
 /* ---------------------------------------------------------------- sources */
 function openSources(project) {
-  stop(); state.run = null; state.meta = null; toc(); side();
+  stop(); state.run = null; state.meta = null; side();
   $("main").innerHTML = '<div class="intake"><h1>Sources · ' + esc(project) + '</h1><p class="muted">Papers the panel reads first. Code checks published numbers against their text.</p><div id="srcbody">Loading…</div></div>';
   api("/api/sources?project=" + encodeURIComponent(project)).then(function (v) { drawSources(v); }).catch(function (e) { $("srcbody").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
 }
