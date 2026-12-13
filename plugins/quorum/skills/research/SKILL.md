@@ -150,11 +150,11 @@ Don't write the easier versions now, so the human gets the checkpoint sooner: th
 
 Then call `show_page` for the session: it opens the full session as a readable page in the human's browser.
 
-Then post the checkpoint. **Keep it brief, about 15 lines.** Every full section is on the session page, so link to it instead of repeating it. Use exactly these links: `[Literature and prior art](#papers)`, `[Hypotheses](#hypotheses)`, `[Debate](#debate)`, `[Plan](#plan)`, `[Fact check](#checks)`. No tables.
+Then post the checkpoint. **Keep it brief, about 15 lines.** Every full section is on the session page, so link to it instead of repeating it. Use exactly these links: `[Literature and prior art](#papers)`, `[Hypotheses](#hypotheses)`, `[Independent takes](#takes)`, `[Discussion](#discussion)`, `[Plan](#plan)`, `[Fact check](#checks)`. No tables.
 
 1. **Answer:** the recommendation in one bold sentence, then one sentence on why.
 2. **Plan:** the study type (and, if the human wasn't sure, Tinker's reason in a few words) and the objective in one line; the main conditions in one line, names only, at most 5, then "+N more"; one line for the decision rule (continue / change direction / stop); one line for what the human sets before running. For a lab, human or field study, one more line for the approvals it needs. End with the `[Plan](#plan)` link.
-3. **Why:** at most three one-line bullets: where the panel agreed and disagreed (`[Debate](#debate)`); how new it is against prior work (`[Literature and prior art](#papers)`); the bar it has to clear (`[Plan](#plan)`).
+3. **Why:** at most three one-line bullets: where the panel agreed and disagreed (`[Discussion](#discussion)`); how new it is against prior work (`[Literature and prior art](#papers)`); the bar it has to clear (`[Plan](#plan)`).
 4. **Caveats:** at most two one-line bullets: the unverified-citation count from `save_session`, and the most important claim the Fact-Checker flagged (`[Fact check](#checks)`).
 5. Finish with exactly:
 

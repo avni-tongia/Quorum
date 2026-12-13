@@ -351,7 +351,8 @@ class Server(unittest.TestCase):
         self.assertIn('id="lv-newcomer" checked', html)
         self.assertIn("The 4-bit model", html)
         self.assertIn("W4 loses 5 points.", html, "the panel's own words are still there")
-        self.assertIn('<a href="#r1"><i></i>Round 1</a>', html)
+        self.assertIn('<a href="#takes"><i></i>Independent takes</a>', html)
+        self.assertIn('<a href="#discussion"><i></i>Discussion</a>', html, "takes and discussion are separate sections")
         self.assertNotIn('href="#gl-', html)
 
         record["rounds"][0]["takes"][0]["position"] = "W3 loses 9 points."

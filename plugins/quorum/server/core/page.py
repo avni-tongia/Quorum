@@ -447,7 +447,7 @@ def _switches(record: dict) -> str:
 
 
 def _sections(record: dict):
-    """Every full section of a session: [(anchor, title, html)], the debate's stops, and the glossary."""
+    """Every full section of a session: [(anchor, title, html)], the stops inside them, and the glossary."""
     rec = record.get("recommendation") or {}
     lit = record.get("literature") or {}
     plan = record.get("benchmark_plan") or {}
@@ -473,21 +473,28 @@ def _sections(record: dict):
     if answer:
         sections.append(("answer", "The answer", answer))
 
-    debate, stops = "", []  # stops: (anchor, label, colour) shown under "The debate" in the rail
-    for k, rnd in enumerate(_dicts(record.get("rounds")), start=1):
-        debate += f'<h3 id="r{k}">Round {escape(str(rnd.get("n", k)))}</h3>'
-        stops.append((f"r{k}", f"Round {rnd.get('n', k)}", "#4f46e5"))
+    takes, talk, stops = "", "", []  # stops: (anchor, label, colour, section) shown under their section in the rail
+    rounds = _dicts(record.get("rounds"))
+    for k, rnd in enumerate(rounds, start=1):
+        name = f"Round {rnd.get('n', k)}"
+        mine = "".join(f'<div id="r{k}-{j}">{_take(t, record, f"r{k}.take{j}")}</div>' for j, t in enumerate(_dicts(rnd.get("takes"))))
         if rnd.get("guidance"):
-            debate += _bubble("You", "", rnd["guidance"], True)
-        for j, t in enumerate(_dicts(rnd.get("takes"))):
-            debate += f'<div id="r{k}-{j}">{_take(t, record, f"r{k}.take{j}")}</div>'
-            stops.append((f"r{k}-{j}", str(t.get("persona", "?")), _person(t.get("persona"))[1]))
+            mine = _bubble("You", "", rnd["guidance"], True) + mine
+        here = len(stops)
+        stops += [(f"r{k}-{j}", str(t.get("persona", "?")), _person(t.get("persona"))[1], "takes") for j, t in enumerate(_dicts(rnd.get("takes")))]
         turns = _dicts(rnd.get("discussion"))
-        if turns:
-            debate += f'<h3 id="r{k}-talk">Discussion</h3>' + "".join(_bubble(t.get("persona", "?"), t.get("to"), t.get("text"), i % 2 == 1, record, f"r{k}.turn{i}") for i, t in enumerate(turns))
-            stops.append((f"r{k}-talk", "Discussion", "#6b7280"))
-    if debate:
-        sections.append(("debate", "The debate", debate))
+        said = "".join(_bubble(t.get("persona", "?"), t.get("to"), t.get("text"), i % 2 == 1, record, f"r{k}.turn{i}") for i, t in enumerate(turns))
+        if len(rounds) > 1:  # with more than one round, each section says which round
+            mine, said = (f'<h3 id="r{k}">{name}</h3>{mine}' if mine else ""), (f'<h3 id="r{k}-talk">{name}</h3>{said}' if said else "")
+            stops[here:here] = [(f"r{k}", name, "#4f46e5", "takes")] * bool(mine)  # the round's heading before its people
+            stops += [(f"r{k}-talk", name, "#4f46e5", "discussion")] * bool(said)
+        else:
+            mine, said = (f'<div id="r{k}">{mine}</div>' if mine else ""), (f'<div id="r{k}-talk">{said}</div>' if said else "")
+        takes, talk = takes + mine, talk + said
+    if takes:
+        sections.append(("takes", "Independent takes", takes))
+    if talk:
+        sections.append(("discussion", "Discussion", talk))
 
     bars = chartview.build(record)
     designer = _by("Tinker", "Designed by Tinker")
@@ -593,9 +600,9 @@ def session_html(record: dict, run: str = "") -> str:
     nav = ""
     for anchor, title, _ in sections:
         nav += f'<li><a href="#{anchor}"><i></i>{title}</a></li>'
-        if anchor == "debate":
-            for a, label, c in stops:
-                if re.fullmatch(r"r\d+", a):  # a round reads like a section; the people in it stay small
+        for a, label, c, under in stops:
+            if under == anchor:
+                if label.startswith("Round "):  # a round reads like a section; the people in it stay small
                     nav += f'<li><a href="#{a}"><i></i>{escape(label)}</a></li>'
                     continue
                 dot = avatars.avatar(label, "face") if avatars.key(label) in avatars.FACES else "<i></i>"

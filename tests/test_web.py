@@ -119,7 +119,7 @@ class WebApp(unittest.TestCase):
         status, v, _ = self.call("GET", f"/api/session?project=one&session={sid}")
         self.assertEqual((status, v["question"]), (200, "Does it hold?"))
         self.assertIn('id="answer"', v["html"])
-        self.assertIn('id="debate"', v["html"])
+        self.assertIn('id="takes"', v["html"])
         self.assertIn('class="sv"', v["html"])
         self.assertNotIn('href="#av-', v["html"], "faces come from the app's drawing file")
         status, css, r = self.call("GET", "/session.css")
@@ -155,7 +155,7 @@ class WebApp(unittest.TestCase):
         self.assertEqual(rec["fact_check"]["verified"], ["Checked against abstracts.", "one", "two"])
         self.assertEqual(rec["benchmark_plan"]["objective"], "Compare")
         html = page.session_fragment(rec, live=True)
-        for anchor in ('id="debate"', 'id="checks"', 'id="plan"', 'id="papers"'):
+        for anchor in ('id="takes"', 'id="discussion"', 'id="checks"', 'id="plan"', 'id="papers"'):
             self.assertIn(anchor, html)
         self.assertNotIn("No glossary yet", html)
         self.assertNotIn("levelbar", html)
