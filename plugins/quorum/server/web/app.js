@@ -17,13 +17,13 @@ var PARTS = [["all", "The whole session", "literature, discussion, checks, a rec
 var SCOPE_STAGES = {literature: ["literature"], discuss: ["takes", "discussion"], checks: ["checks"], benchmark: ["plan", "call"]};
 var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, toc: [], sig: "", timer: null, draft: blankDraft()};
 function blankDraft() { return {q: "", notes: "", name: "", desc: "", project: null, part: "all", level: "", files: [], links: "", keep: "links", stype: "unsure"}; }
-var STUDY = [["computational", "Computational", "You run it on a computer: machine-learning experiments, simulations, analysis of existing data. After approval: experiment code."],
-  ["lab", "Lab", "You run it with physical materials or equipment: wet-lab assays, physics or chemistry experiments, engineering tests. After approval: a protocol and a data sheet."],
-  ["human", "With people", "You collect data from participants: surveys, user studies, clinical or behavioural trials, scored interviews. After approval: a protocol, a data sheet and the ethics approvals to get."],
-  ["field", "Field / observational", "You observe or measure without controlling conditions: field sites, ecological surveys, natural experiments, records. After approval: a protocol and a data sheet."],
-  ["unsure", "Not sure", "Tinker suggests a type with a reason, and you confirm it at the plan."]];
-var KEEP = [["links", "Links and extracted text", "Saves space. Keeps each paper's link (or where the file is on this Mac) and its text, usually under 100 KB a paper. Checks work the same; to open the original, the link has to still work."],
-  ["copies", "Full copies", "Saves later lookups. Keeps every file here (often 1–10 MB a paper), so broken links, paywalls and moved files don't matter and nothing is downloaded again."]];
+var STUDY = [["computational", "Computational", "Run on a computer: ML, simulations, existing data. You get code."],
+  ["lab", "Lab", "Materials or equipment: assays, bench tests. You get a protocol."],
+  ["human", "With people", "Participants: surveys, user studies, trials. You get a protocol and the approvals to get."],
+  ["field", "Field / observational", "Observed, not controlled: sites, surveys, records. You get a protocol."],
+  ["unsure", "Not sure", "Tinker suggests one; you confirm it."]];
+var KEEP = [["links", "Links and extracted text", "Saves space. Keeps the link and the text; opening the original needs the link to work."],
+  ["copies", "Full copies", "Saves later lookups. Keeps every file, so broken links don't matter."]];
 var PAPER = /\.(pdf|txt|md|html?)$/i;
 function readPaper(f, done) {  // a dropped paper, as {name, size, data} for the server
   if (!PAPER.test(f.name)) return done(null, f.name + ": use PDF, .txt, .md or .html.");
