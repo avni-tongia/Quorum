@@ -9,7 +9,7 @@ Version 0.14.0 · the plugin is in `plugins/quorum/`
 | | Name | Role | Model |
 |---|---|---|---|
 | 🧑‍✈️ | Orchestrator | Runs the session, writes the recommendation | your session's |
-| 🧑‍🏫 | Lexi | Literature: maps prior work, checks directions against it | Sonnet |
+| 🧑‍🏫 | Lexi | Literature: reads your papers first, maps prior work, checks directions against it | Sonnet |
 | 🧓 | Sage | Domain expert: argues what is likely to work | Sonnet |
 | 🧑‍⚖️ | Flint | Critic: finds the weak point in every proposal | Opus |
 | 🧑‍🔧 | Tinker | Experiment designer: the plan, then code or a protocol | Sonnet |
@@ -23,7 +23,7 @@ An extra helper, the explainer, rewrites sessions for easier reading levels.
 **Desktop app (Code tab):** build the zip, then choose it in **Upload a plugin**.
 
 ```bash
-cd plugins/quorum && zip -qr ../../dist/quorum.zip .claude-plugin .mcp.json agents skills server -x '*__pycache__*'
+mkdir -p dist && cd plugins/quorum && zip -qr ../../dist/quorum.zip .claude-plugin .mcp.json agents skills server -x '*__pycache__*'
 ```
 
 **Terminal:**
@@ -55,8 +55,8 @@ Both use the same panel, checks and saved files.
 
 Type `/quorum:web` in Claude, or run `python3 plugins/quorum/server/quorum_web.py`. A private link opens the app.
 
-- **Start:** type a question, drop in your own papers or paste links, and pick the study type, your reading level and how far to go: the whole session, or just the literature map, the discussion or the experiment plan. Checks need a discussion, so add them after one.
-- **Organise:** the left bar lists projects, their questions and each project's **Sources**, each under a short title a small model writes once. **+ Project** starts a project, **+** beside one starts a question in it. Hover to rename or delete; deletes go to `~/QuorumResearch/.trash`.
+- **Start:** type a question, drop in your own papers or paste links, and pick the study type, your reading level and how far to go (a new project also asks how to keep its sources): the whole session, or just the literature map, the discussion or the experiment plan. Checks need a discussion, so add them after one.
+- **Organise:** the left bar lists projects and their questions, each question under a short title a small model writes once. **+ Project** starts a project, **+** beside one starts a question in it. **Sources** under a project opens its papers: drag in PDFs, paste links, remove, or change how they are kept. Hover to rename or delete; deletes go to `~/QuorumResearch/.trash`.
 - **Watch:** a stage bar and faces show who is working. The literature map (zoom and drag) appears when Lexi is done; takes, discussion, checks and the plan appear as they land.
 - **Decide:** approve, adopt one persona's view, or send it back with comments. After a part, add another or redo it with your guidance. Answer Tinker's questions, bring `results.json` or the filled data sheet back with a note on the run, then ask for the paper and download the LaTeX.
 
@@ -118,8 +118,8 @@ Parts keep what is already saved. Text after a session id sends that part back w
 
 # Checked by code, not by a model
 
-- Papers are looked up in OpenAlex and arXiv; quoted numbers are searched for in the paper's text: your sources first, then arXiv, then a free full text (OpenAlex, Europe PMC)
-- Bars, averages and intervals are calculated; hypotheses and bars are frozen at approval; results files are checked against the plan
+- Papers are looked up in OpenAlex and arXiv. Quoted numbers are searched for in the paper's own text: your sources first, then arXiv, then a free full text (OpenAlex, Europe PMC); with no text to read, a number is marked unchecked, never guessed
+- Bars, averages and intervals are calculated, including from a filled data sheet; hypotheses and bars are frozen at approval; results files are checked against the plan
 - The paper's tables come from your results file, its bibliography holds only verified papers, and anything untraceable is listed
 - Easier-level rewrites can't add numbers
 
