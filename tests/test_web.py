@@ -126,6 +126,13 @@ class WebApp(unittest.TestCase):
         self.assertEqual((status, r.getheader("Content-Type")), (200, "text/css"))
         self.assertNotIn("\nbody{", css.decode(), "the session styles never restyle the app around them")
         self.assertEqual(self.call("GET", "/api/session?project=one&session=../x")[0], 400)
+        self.assertEqual(v["levels"], {"expert": "ready", "newcomer": "missing", "familiar": "missing"}, "nothing is rewritten up front")
+        self.assertEqual(self.call("POST", "/api/level", {"project": "one", "session": sid, "level": "expert"})[1]["state"], "ready", "expert is the original")
+        self.assertEqual(self.call("POST", "/api/level", {"project": "one", "session": sid, "level": "newcomer"})[1]["state"], "writing")
+        self.assertEqual(self.call("POST", "/api/level", {"project": "one", "session": sid, "level": "newcomer"})[1]["state"], "writing", "never two at once")
+        self.assertEqual(self.call("GET", f"/api/session?project=one&session={sid}")[1]["levels"]["familiar"], "missing", "only the level asked for")
+        for proc in self.webapp.WRITING.values():
+            proc.wait(timeout=10)
 
     def test_keeps_strangers_out(self):
         self.assertEqual(self.call("GET", "/api/home", cookie=False)[0], 401)

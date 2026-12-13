@@ -426,11 +426,38 @@ function loadRecord(m, running) {
   state.recordSig = sig;
   api("/api/session?project=" + encodeURIComponent(m.project) + "&session=" + encodeURIComponent(m.session)).then(function (v) {
     if (state.recordSig !== sig) return;
-    state.record = true; state.feedSig = ""; state.stops = v.stops;
-    $("record").innerHTML = v.html; $("mapbox").innerHTML = "";
-    wireMap($("record").querySelector(".graph"));
-    drawFeed(); toc();
+    state.record = true; state.feedSig = "";
+    $("mapbox").innerHTML = ""; showRecord(v, m.project, m.session);
+    drawFeed();
   }).catch(function () { state.record = false; });
+}
+var LEVEL_NAME = {newcomer: "New to the field", familiar: "Some background", expert: "Expert"};
+function showRecord(v, project, sid) {
+  state.stops = v.stops; $("record").innerHTML = v.html;
+  if (state.lv && $("lv-" + state.lv)) $("lv-" + state.lv).checked = true;  // keep the level you picked
+  wireMap($("record").querySelector(".graph")); toc();
+  var hint = document.querySelector("#record .levelbar .muted"), timer = null;
+  function check(level) {  // only your level is written up front; another is written when you switch to it
+    clearTimeout(state.lvTimer);
+    var st = v.levels[level];
+    if (st === "ready") { if (hint) hint.textContent = "Further left explains more. Expert shows the panel's own words."; return; }
+    if (hint) hint.textContent = "Writing the “" + LEVEL_NAME[level] + "” version: about a minute. Keep reading; it appears here when it's done.";
+    (st === "missing" ? api("/api/level", {project: project, session: sid, level: level}) : Promise.resolve()).then(function () {
+      state.lvTimer = setTimeout(function again() {
+        api("/api/session?project=" + encodeURIComponent(project) + "&session=" + encodeURIComponent(sid)).then(function (w) {
+          if (state.lv !== level || !document.contains(hint)) return;
+          if (w.levels[level] === "ready") { var y = scrollY; showRecord(w, project, sid); scrollTo(0, y); }
+          else if (w.levels[level] === "writing") state.lvTimer = setTimeout(again, 5000);
+          else if (hint) hint.textContent = "The “" + LEVEL_NAME[level] + "” version couldn't be written. Switch to it again to retry.";
+        });
+      }, 5000);
+    }).catch(function (e) { if (hint) hint.textContent = e.message; });
+  }
+  [].forEach.call(document.querySelectorAll("#record .lvr"), function (r) {
+    r.addEventListener("change", function () { state.lv = r.id.slice(3); check(state.lv); });
+  });
+  var on = document.querySelector("#record .lvr:checked");
+  if (on) { state.lv = on.id.slice(3); check(state.lv); }
 }
 function drawMap() {
   if (state.record) return;
@@ -731,7 +758,7 @@ function openSession(project, sid) {
       api("/api/start", {project: project, continue: sid}).then(function (r) { location.hash = "#/run/" + r.run; })
         .catch(function (e) { $("e").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; $("cont").disabled = false; });
     };
-    state.stops = v.stops; $("record").innerHTML = v.html; wireMap($("record").querySelector(".graph")); toc();
+    showRecord(v, project, sid);
   }).catch(function (e) { $("record").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
 }
 

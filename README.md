@@ -102,7 +102,7 @@ Parts keep what is already saved. Text after a session id sends that part back w
 1. **Literature:** Lexi maps what exists.
 2. **Takes:** Sage, Flint and Tinker answer without seeing each other.
 3. **Discussion and checks:** debate, prior-work check, fact-check.
-4. **Checkpoint:** a brief recommendation and plan, linking to the full sections; it stops for your call. Easier reading-level versions are written afterwards, in the background.
+4. **Checkpoint:** a brief recommendation and plan, linking to the full sections; it stops for your call. Only your chosen reading level is written, in the background; another level is written when you switch to it.
 5. **Code or protocol:** after approval, Tinker asks about your setup, then writes the code, or for a lab, human or field study a protocol with a data sheet.
 6. **Results:** you run it and bring `results.json` or the filled `data_sheet.csv` back; Quorum computes the results from the sheet. A **results review** round weighs the numbers; if a hypothesis failed, it says what that rules out and proposes up to three new directions. Hypotheses are accepted or rejected only now, by you. Then reply `next`, `paper`, or send it back.
 7. **Paper:** only when you ask, once the outcome is settled.

@@ -22,7 +22,7 @@ from pathlib import Path
 
 import base64
 
-from . import avatars, mapview, page, sources, store
+from . import avatars, levels, mapview, page, sources, store
 from . import paper as paper_core
 
 ROOT = Path(__file__).resolve().parents[2]          # the plugin folder
@@ -293,6 +293,42 @@ class Titles:
             self.busy = False
 
 
+def _env() -> dict:
+    env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # use your plan, not an API key
+    # helpers must answer in place: a background one returns only a launch receipt
+    env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
+    env["QUORUM_NO_OPEN"] = "1"  # this app shows the report; don't open a second copy that can't take an answer
+    return env
+
+
+WRITING = {}  # (project, session, level) -> the helper writing that reading level
+
+
+def write_level(binary: str, project: str, sid: str, level: str) -> str:
+    """Writes one easier reading level of a session in the background. The expert level is the original."""
+    if level not in ("newcomer", "familiar") or not binary:
+        return "ready"
+    key = (project, sid, level)
+    if key in WRITING and WRITING[key].poll() is None:
+        return "writing"
+    if not levels.missing(store.load_session(project, sid), level):
+        return "ready"
+    try:
+        WRITING[key] = subprocess.Popen([binary, "-p", f"/quorum:level {project} {level} {sid} only", "--plugin-dir", str(ROOT), "--allowedTools", ALLOWED],
+                                        cwd=str(store.data_root()), env=_env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError:
+        return "missing"
+    return "writing"
+
+
+def level_state(project: str, sid: str, record: dict) -> dict:
+    out = {"expert": "ready"}
+    for level in ("newcomer", "familiar"):
+        p = WRITING.get((project, sid, level))
+        out[level] = "writing" if p and p.poll() is None else "missing" if levels.missing(record, level) else "ready"
+    return out
+
+
 class Run:
     def __init__(self, folder: Path, meta: dict):
         self.folder, self.meta = folder, meta
@@ -327,9 +363,9 @@ class Run:
         if self.meta["status"] == "running":
             raise ValueError("This session is still working.")
         self._add({"k": "you", "text": prompt})
-        levels = getattr(self, "levels", None)
-        if levels and levels.poll() is None:  # your reply comes first: the easier versions catch up next time
-            levels.terminate()
+        for (p, s, _), proc in list(WRITING.items()):  # your reply comes first: the easier versions catch up later
+            if (p, s) == (self.meta.get("project"), self.meta.get("session")) and proc.poll() is None:
+                proc.terminate()
         self.meta.update(status="running", waiting="", updated=time.time())
         self._save_meta()
         threading.Thread(target=self._work, args=(prompt, binary, data_root), daemon=True).start()
@@ -339,10 +375,7 @@ class Run:
                "--plugin-dir", str(ROOT), "--allowedTools", ALLOWED]
         if self.meta.get("claude"):
             cmd += ["--resume", self.meta["claude"]]
-        env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}  # use your plan, not an API key
-        # helpers must answer in place: a background one returns only a launch receipt
-        env["CLAUDE_CODE_DISABLE_BACKGROUND_TASKS"] = "1"
-        env["QUORUM_NO_OPEN"] = "1"  # this app shows the report; don't open a second copy that can't take an answer
+        env = _env()
         ended, failed = False, ""
         try:
             self.proc = subprocess.Popen(cmd, cwd=str(data_root), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -378,14 +411,9 @@ class Run:
         self.meta.update(status="error" if failed else "waiting", updated=time.time(),
                          waiting="" if failed else waiting_kind(self.tr.last_text, self.tr.saved_code, self.tr.pending, self.tr.saved_paper, self.meta.get("scope", "all")))
         self._save_meta()
-        if self.meta["waiting"] == "checkpoint" and self.meta.get("session"):  # the easier versions, after you have the checkpoint
-            project, sid = self.meta["project"], self.meta["session"]
-            level = store.load_project(project).get("reading_level") or "familiar"
-            try:
-                self.levels = subprocess.Popen([binary, "-p", f"/quorum:level {project} {level} {sid}", "--plugin-dir", str(ROOT), "--allowedTools", ALLOWED],
-                                               cwd=str(data_root), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            except OSError:
-                pass
+        if self.meta["waiting"] == "checkpoint" and self.meta.get("session"):  # your reading level, after you have the checkpoint
+            project = self.meta["project"]
+            write_level(binary, project, self.meta["session"], store.load_project(project).get("reading_level") or "familiar")
 
     def cancel(self):
         if self.proc and self.proc.poll() is None:
@@ -426,6 +454,12 @@ class App:
         runs = [{**m, "title": m.get("title") or self.titles.get(m.get("question", ""))} for m in runs]
         titling = self.titles.want([s["question"] for p in projects for s in p["sessions"]] + [m.get("question", "") for m in runs])
         return {"projects": projects, "runs": runs, "titling": titling, "claude": {"found": bool(self.binary), "path": self.binary}}
+
+    def level(self, body: dict) -> dict:
+        """Write a reading level someone switched to, if it isn't written yet."""
+        project, sid, level = str(body.get("project", "")), str(body.get("session", "")), str(body.get("level", ""))
+        store.load_session(project, sid)
+        return {"level": level, "state": write_level(self.binary, project, sid, level)}
 
     def _busy(self, project: str, sid: str = ""):
         for r in self.runs.values():
@@ -688,7 +722,7 @@ def handler(app: App, port_of):
                     project, sid = str((query.get("project") or [""])[0]), str((query.get("session") or [""])[0])
                     record = store.load_session(project, sid)
                     html, stops = page.session_fragment(record)
-                    return self._json(200, {"html": html, "stops": stops, "question": record.get("question", ""), "status": record.get("status", "")})
+                    return self._json(200, {"html": html, "stops": stops, "levels": level_state(project, sid, record), "question": record.get("question", ""), "status": record.get("status", "")})
                 if url.path == "/map.css":
                     return self._send(200, page.MAP_CSS.encode(), "text/css")
                 if url.path == "/avatars.svg":
@@ -722,7 +756,7 @@ def handler(app: App, port_of):
                 body = json.loads(self.rfile.read(length) or b"{}")
                 route = {"/api/start": app.start, "/api/reply": app.reply, "/api/results": app.results, "/api/paper": app.paper, "/api/stage": app.stage,
                          "/api/rename": app.rename, "/api/delete": app.delete, "/api/sources": app.sources_add,
-                         "/api/sources/remove": app.sources_remove, "/api/sources/mode": app.sources_mode}.get(self.path)
+                         "/api/sources/remove": app.sources_remove, "/api/level": app.level, "/api/sources/mode": app.sources_mode}.get(self.path)
                 if self.path == "/api/cancel":
                     app.run(str(body.get("run", ""))).cancel()
                     return self._json(200, {"ok": True})
