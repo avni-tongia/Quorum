@@ -130,3 +130,5 @@ blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid #d4d4d8;color:#3f
 .member small{display:block;color:var(--muted);font-size:11px;line-height:1.25}
 .track{position:sticky;top:0;z-index:6;background:#fff;padding:12px 0 8px;margin-top:8px}
 #main [id]{scroll-margin-top:90px}
+.track li.gl{flex:0 0 auto;margin-left:10px;padding-left:12px;border-left:1px solid var(--line)}.track li.gl:before{display:none}
+.track .gl button{color:var(--accent)}.track .gl i{border-color:var(--accent);color:var(--accent);font-weight:700}

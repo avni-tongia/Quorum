@@ -17,7 +17,7 @@ var PARTS = [["all", "The whole session", "literature, discussion, checks, a rec
   ["benchmark", "Just the experiment plan", "the experiment, its conditions and the bars to clear", "Experiment plan"]];
 var STAGE_AT = {literature: ["papers", "s-map", "s-literature-1"], takes: ["r1", "debate", "s-takes-1"], discussion: ["r1-talk", "debate", "s-discussion-1"],
   checks: ["checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["decision"], code: ["s-files-1", "s-code-1"], results: ["s-results-1"], review: ["s-review-1"], call2: ["decision"], paper: ["s-draft-1"]};  // where each stage's output is on the page
-var RECORD_ORDER = ["papers", "hypotheses", "debate", "checks", "answer", "plan", "decision"];  // the order things happened; your notes and the glossary go last
+var RECORD_ORDER = ["papers", "hypotheses", "debate", "checks", "answer", "plan", "notes", "glossary", "decision"];  // the order things were made
 var SCOPE_STAGES = {literature: ["literature"], discuss: ["takes", "discussion"], checks: ["checks"], benchmark: ["plan", "call"]};
 var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, sig: "", timer: null, draft: blankDraft()};
 function blankDraft() { return {q: "", notes: "", name: "", desc: "", project: null, part: "all", level: "", files: [], links: "", keep: "links", stype: "unsure"}; }
@@ -322,7 +322,7 @@ function newQuestion() {
 function stop() { if (state.timer) clearTimeout(state.timer); state.timer = null; }
 function openRun(id) {
   stop(); state.run = id; state.events = []; state.next = 0; state.meta = null; state.sig = ""; state.open = {}; state.closed = {}; state.feedSig = ""; state.seen = 0; state.mapDone = false;
-  $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div><div id="act"></div><div id="tail" class="sv"></div>';
+  $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div><div id="act"></div>';
   state.recordSig = ""; state.record = false;
   $("main").onclick = function (e) {
     var t = e.target.closest("#stages [data-at]");
@@ -415,7 +415,7 @@ function drawTrack(d, shown, running) {
   var track = steps.map(function (s) {  // a step whose output is on the page is a link to it; the step waiting for you links to your call
     var at = (s[2] === "on" && !running && $("s-call") ? ["s-call"] : STAGE_AT[s[0]] || []).filter(function (x) { return $(x); });
     return '<li class="' + s[2] + '"><button type="button"' + (at.length && s[2] ? ' data-at="' + at.join(" ") + '"' : " disabled") + "><i></i><span>" + s[1] + "</span></button></li>";
-  }).join("");
+  }).join("") + ($("glossary") ? '<li class="gl"><button type="button" data-at="glossary"><i>?</i><span>Glossary</span></button></li>' : "");  // the glossary, always one click away
   if ($("stages").innerHTML !== track) $("stages").innerHTML = track;
 }
 
@@ -434,10 +434,9 @@ function loadRecord(m, running) {
 var LEVEL_NAME = {newcomer: "New to the field", familiar: "Some background", expert: "Expert"};
 function showRecord(v, project, sid) {
   $("record").innerHTML = v.html;
-  var sv = $("record").querySelector(".sv"), tail = $("tail") || sv;
-  if ($("tail")) $("tail").innerHTML = "";  // in the order it happened: the plan, then your decision, then what followed
+  var sv = $("record").querySelector(".sv");  // in the order it was made: the plan, your notes and the glossary, then your decision and what followed
   if (sv) {
-    RECORD_ORDER.concat(["notes", "glossary"]).forEach(function (id) { var e = sv.querySelector("#" + id); if (e) (id === "notes" || id === "glossary" ? tail : sv).appendChild(e); });
+    RECORD_ORDER.forEach(function (id) { var e = sv.querySelector("#" + id); if (e) sv.appendChild(e); });
     var dec = sv.querySelector("#decision");
     if (dec) { dec.setAttribute("data-t", "Checkpoint 1 · Your decision"); dec.querySelector("summary h2").textContent = "Checkpoint 1 · Your decision"; }
   }
