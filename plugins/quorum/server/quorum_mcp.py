@@ -31,7 +31,7 @@ INSTRUCTIONS = (
 )
 
 PROJECT = {"type": "string", "description": "Project name: letters, digits, '_' or '-'."}
-SESSION = {"type": "string", "description": "8-character session id returned by save_session."}
+SESSION = {"type": "string", "description": "Session id returned by save_session, like s001."}
 
 
 def _tool(name, description, properties, required):
@@ -302,12 +302,12 @@ def _call(name: str, args: dict):
         project = args["project"]
         if args.get("session_id"):
             text = snapshot.session_snapshot(store.load_session(project, args["session_id"]))
-            out = store.project_dir(project) / "snapshots" / f"{args['session_id']}.md"
+            out = store.next_snapshot_path(project, store.resolve_id(project, args["session_id"]))
         else:
             records = [store.load_session(project, s["id"]) for s in store.list_sessions(project)]
             brief = (store.project_dir(project) / "brief.md").read_text()
             text = snapshot.project_snapshot(store.load_project(project), records, brief)
-            out = store.project_dir(project) / "snapshots" / "PROJECT.md"
+            out = store.next_snapshot_path(project, "PROJECT")
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text)
         return f"{text}\n\n(Saved to {out})"

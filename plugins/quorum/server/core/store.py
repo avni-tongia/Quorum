@@ -27,7 +27,23 @@ from typing import List, Optional
 from . import benchmark, citations, evidence, knowledge, levels, page, snapshot
 
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,39}$")
-SESSION_RE = re.compile(r"^[a-z0-9]{8}$")
+SESSION_RE = re.compile(r"^(s\d{3,}|[a-z0-9]{8})$")  # s001, s002, ... (older sessions keep their 8-character ids)
+
+
+def next_session_id(project: str) -> str:
+    """The next readable session id in a project: s001, s002, ..."""
+    folder = project_dir(project) / "sessions"
+    nums = [int(m.group(1)) for p in folder.glob("s*.json") if (m := re.match(r"^s(\d{3,})$", p.stem))]
+    n = max(nums, default=0) + 1
+    count = len(list(folder.glob("*.json")))  # older random ids still take a number, so ids follow creation order
+    return f"s{max(n, count + 1):03d}"
+
+
+def next_snapshot_path(project: str, stem: str) -> Path:
+    """snapshots/<stem>-v1.md, -v2.md, ...: each snapshot is kept as its own version."""
+    folder = project_dir(project) / "snapshots"
+    nums = [int(m.group(1)) for p in folder.glob(f"{stem}-v*.md") if (m := re.match(rf"^{re.escape(stem)}-v(\d+)$", p.stem))]
+    return folder / f"{stem}-v{max(nums, default=0) + 1}.md"
 MAX_BRIEF_CHARS = 8000
 MAX_BRIEF_TABLE_CHARS = 3500
 
@@ -125,8 +141,17 @@ def project_context(name: str) -> dict:
 # ------------------------------------------------------------------ sessions
 def _session_path(project: str, session_id: str) -> Path:
     if not SESSION_RE.match(session_id or ""):
-        raise ValueError(f"'{session_id}' is not a session id (8 lowercase letters or digits).")
-    return project_dir(project) / "sessions" / f"{session_id}.json"
+        raise ValueError(f"'{session_id}' is not a session id (like s001).")
+    folder = project_dir(project) / "sessions"
+    aliases = project_dir(project) / "session_aliases.json"  # old random ids -> their readable ids, so old references still work
+    if aliases.exists():
+        session_id = json.loads(aliases.read_text()).get(session_id, session_id)
+    return folder / f"{session_id}.json"
+
+
+def resolve_id(project: str, session_id: str) -> str:
+    """The session's current id: an old random id that was renamed gives its readable one."""
+    return _session_path(project, session_id).stem
 
 
 def load_session(project: str, session_id: str) -> dict:
@@ -176,7 +201,8 @@ def save_session(project: str, record: dict, session_id: Optional[str] = None) -
     if not isinstance(record, dict):
         raise ValueError("record must be an object.")
     project_dir(project)
-    sid = session_id or record.get("id") or uuid.uuid4().hex[:8]
+    sid = session_id or record.get("id") or next_session_id(project)
+    sid = resolve_id(project, sid)
     path = _session_path(project, sid)
     old = json.loads(path.read_text()) if path.exists() else {}
     merged = dict(record)
@@ -209,6 +235,7 @@ def trash(*paths: Path, name: str) -> Path:
 
 def rename_session(project: str, session_id: str, title: str) -> dict:
     """Sets the short name a session is listed under. The question itself is unchanged."""
+    session_id = resolve_id(project, session_id)
     title = " ".join((title or "").split())[:80]
     if not title:
         raise ValueError("Type a name.")
@@ -221,6 +248,7 @@ def rename_session(project: str, session_id: str, title: str) -> dict:
 
 def delete_session(project: str, session_id: str) -> Path:
     """Moves a session's files (.json, .md, .html) to the trash folder."""
+    session_id = resolve_id(project, session_id)
     path = _session_path(project, session_id)
     load_session(project, session_id)
     dest = trash(*path.parent.glob(f"{session_id}.*"), name=f"{project}-{session_id}")
@@ -271,6 +299,7 @@ def annotate_session(project: str, session_id: str, knowledge_graph: Optional[di
 
 def set_hypothesis(project: str, session_id: str, hypothesis_id: str, call: str, reason: str = "") -> dict:
     """Records the human's verdict on a hypothesis."""
+    session_id = resolve_id(project, session_id)
     record = load_session(project, session_id)
     if call not in knowledge.CALLS:
         raise ValueError(f"call must be one of {', '.join(knowledge.CALLS)}.")
@@ -365,6 +394,7 @@ def record_decision(project: str, session_id: str, outcome: str, benchmark_plan:
                     basis: str = "group", persona: str = "", brief_update: str = "") -> dict:
     """Records an approval. The benchmark plan is cleaned into a fixed shape by code, and the
     exact results contract the experiment must fill is generated from it."""
+    session_id = resolve_id(project, session_id)
     record = load_session(project, session_id)
     if not (outcome or "").strip():
         raise ValueError("outcome is required: the decision the human approved.")
@@ -413,6 +443,7 @@ def attach_results(project: str, session_id: str, results_text: str, filename: s
                    decision_n: Optional[int] = None, note: str = "") -> dict:
     """Reads a results file back by code and checks it against the approved plan. A filled
     data sheet (CSV) is first turned into a results file by code."""
+    session_id = resolve_id(project, session_id)
     record = load_session(project, session_id)
     decisions = record.get("decisions", [])
     sheet_problems = []

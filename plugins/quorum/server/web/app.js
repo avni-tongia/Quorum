@@ -78,8 +78,20 @@ function ago(t) { var s = Math.max(0, Date.now() / 1000 - t); return s < 90 ? "j
 var ICON = {
   plus: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>',
   edit: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z"/></svg>',
-  del: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/></svg>'
+  del: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 8.5h5.6l.7-8.5"/></svg>',
+  dots: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="3.5" cy="8" r=".9"/><circle cx="8" cy="8" r=".9"/><circle cx="12.5" cy="8" r=".9"/></svg>'
 };
+function moreMenu(label) {  // a session's rename/delete, tucked behind a three-dot button
+  var t = "More actions for " + label;
+  return '<span class="more"><button type="button" class="dots" title="' + esc(t) + '" aria-label="' + esc(t) + '" aria-haspopup="menu" aria-expanded="false">' + ICON.dots + "</button>" +
+    '<span class="menu" role="menu"><button type="button" role="menuitem" data-act="rename">' + ICON.edit + "Rename</button>" +
+    '<button type="button" role="menuitem" data-act="del">' + ICON.del + "Delete</button></span></span>";
+}
+function closeMenus(except) {
+  document.querySelectorAll("#side .more.open").forEach(function (m) { if (m !== except) { m.classList.remove("open"); m.querySelector(".dots").setAttribute("aria-expanded", "false"); } });
+}
+document.addEventListener("click", function (e) { if (!e.target.closest || !e.target.closest("#side .more")) closeMenus(); });
+document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeMenus(); });
 function acts(list, label) {
   return '<span class="acts">' + list.map(function (a) {
     var t = {newin: "New question in " + label, rename: "Rename " + label, del: "Delete " + label}[a];
@@ -93,7 +105,7 @@ function side() {
   if (state.toc.length) out += '<div class="proj">In this report</div>' + state.toc.map(function (x) { return '<button class="item" data-go="' + x[0] + '">' + x[1] + "</button>"; }).join("");
   if (!h) { $("side").innerHTML = out; bindSide(); return; }
   function row(attrs, href, title, full, sub, on) {
-    return '<div class="srow' + (on ? " on" : "") + '"' + attrs + '><a class="item" href="' + href + '" title="' + esc(full) + '"><span class="t">' + esc(title) + "</span><small>" + sub + "</small></a>" + acts(["rename", "del"], "“" + title + "”") + "</div>";
+    return '<div class="srow' + (on ? " on" : "") + '"' + attrs + '><a class="item" href="' + href + '" title="' + esc(full) + '"><span class="t">' + esc(title) + "</span><small>" + sub + "</small></a>" + moreMenu("“" + title + "”") + "</div>";
   }
   var live = h.runs.filter(function (r) { return r.status === "running"; });
   if (live.length) out += '<div class="proj"><span class="pname">Working now</span></div>' + live.map(function (r) {
@@ -102,7 +114,7 @@ function side() {
   h.projects.forEach(function (p) {
     out += '<div class="proj" data-p="' + esc(p.name) + '"><span class="pname">' + esc(p.name) + "</span>" + acts(["newin", "rename", "del"], p.name) + "</div>";
     out += p.sessions.map(function (s) {
-      var run = h.runs.filter(function (r) { return r.session === s.id; })[0];
+      var run = h.runs.filter(function (r) { return r.session === s.id && r.project === p.name; })[0];
       return row(' data-p="' + esc(p.name) + '" data-s="' + s.id + '"' + (run ? ' data-r="' + run.id + '"' : ""), run ? "#/run/" + run.id : "/s/" + encodeURIComponent(p.name) + "/" + s.id,
         s.title, s.question, esc(s.status) + (s.study_type && s.study_type !== "computational" ? " · " + esc(s.study_type) : "") + " · " + ago(Date.parse(s.updated) / 1000), run && run.id === state.run);
     }).join("") || '<div class="muted" style="margin-left:10px">No questions yet</div>';
@@ -119,9 +131,16 @@ function bindSide() {
   $("newq").onclick = function () { if (location.hash === "#/") route(); else location.hash = "#/"; };
   $("newp").onclick = function () { goNew(""); setTimeout(function () { var n = $("pname"); if (n) n.focus(); }, 0); };
   document.querySelectorAll("[data-go]").forEach(function (b) { b.onclick = function () { show(b.getAttribute("data-go")); }; });
-  document.querySelectorAll("#side [data-act]").forEach(function (b) {
+  document.querySelectorAll("#side .dots").forEach(function (b) {
     b.onclick = function (e) {
       e.preventDefault(); e.stopPropagation();
+      var m = b.parentNode, open = !m.classList.contains("open");
+      closeMenus(m); m.classList.toggle("open", open); b.setAttribute("aria-expanded", String(open));
+    };
+  });
+  document.querySelectorAll("#side [data-act]").forEach(function (b) {
+    b.onclick = function (e) {
+      e.preventDefault(); e.stopPropagation(); closeMenus();
       var box = b.closest("[data-p]"), isProj = box.classList.contains("proj"), act = b.getAttribute("data-act");
       var who = {project: box.getAttribute("data-p"), session: box.getAttribute("data-s") || "", run: box.getAttribute("data-r") || ""};
       if (isProj) who = {project: who.project};
@@ -318,12 +337,22 @@ function poll() {
 }
 function refreshHome() { api("/api/home").then(function (h) { state.home = h; side(); }); }
 
+// Agent reports come back wrapped in Claude Code's hand-back framing (a tools list, a notice, every line indented): show only the report.
+function cleanReport(t) {
+  t = String(t || "").replace(/<tools-used-before-summary>[\s\S]*?<\/tools-used-before-summary>\s*/g, "");
+  var i = t.indexOf("[Subagent hand-back]");
+  if (i < 0) return t.trim();
+  var j = t.indexOf("The report follows:", i);
+  t = j >= 0 ? t.slice(j + 19) : t.slice(0, i);
+  return t.split("\n").map(function (l) { return l.replace(/^  /, ""); }).join("\n").trim();  // the hand-back indents every line by two spaces
+}
+var ON_SESSION_PAGE = {code_questions: 1, protocol_questions: 1, results: 1};  // after approval, the session page is where you answer
 function derive() {
   var agents = {}, order = [], stageSeen = {}, say = [], last = "", act = {}, called = false, approved = false, resultsIn = false, paperDone = false;
   state.events.forEach(function (e, i) {
     if (e.k === "agent") {
       var a = agents[e.id] || (agents[e.id] = {id: e.id, who: e.who, task: e.task, stage: e.stage, state: "start", i: i});
-      if (e.state === "done") { a.state = "done"; a.text = e.text; a.failed = e.failed; a.di = i; delete act[e.who]; }
+      if (e.state === "done") { a.state = "done"; a.text = cleanReport(e.text); a.failed = e.failed; a.di = i; delete act[e.who]; }
       if (e.state === "start") { order.push(a); stageSeen[e.stage] = stageSeen[e.stage] || i; }
     } else if (e.k === "activity") act[e.who] = e.text || "";
     else if (e.k === "say") { say.push(e); last = e.text; }
@@ -539,8 +568,12 @@ function drawAct(d) {
   var m = state.meta, box = $("act"), h = "", canResults = d.approved || d.resultsIn || d.stageSeen.code != null;
   var title = "Reply";
   if (m.status === "running") { box.innerHTML = ""; return; }
+  if (!state.embedded && m.session && ON_SESSION_PAGE[m.waiting]) { location.replace("/s/" + encodeURIComponent(m.project) + "/" + m.session); return; }
   // on the session page the recommendation is already above, so don't repeat the chat's copy of it
-  var last = d.last && !(state.embedded && m.waiting === "checkpoint") ? '<div class="body">' + md(d.last) + "</div>" : "";
+  var lastText = d.last || "";
+  // The form below asks Tinker's questions itself, so drop the quoted question block (and the rule above it) from the message.
+  if (m.waiting === "code_questions" || m.waiting === "protocol_questions") lastText = lastText.replace(/(\n\s*-{3,}\s*)?\n?>[^\n]*Before I write the (code|protocol)[\s\S]*?(?=\n(?!>)|$)/, "").trim();
+  var last = lastText && !(state.embedded && m.waiting === "checkpoint") ? '<div class="body">' + md(lastText) + "</div>" : "";
   if (m.status === "error") {
     title = "This run stopped"; h = '<div class="act-panel"><p class="muted">Your work so far is saved. You can send a message to carry on.</p>' + replyBox("Send") + "</div>";
   } else if (m.waiting === "part_done") {
@@ -562,17 +595,17 @@ function drawAct(d) {
       '<label class="f">Or send it back with your guidance</label><div class="chips row">' + ["@Sage", "@Flint", "@Tinker", "@Lexi"].map(function (n) { return '<button data-at="' + n + '">' + n + "</button>"; }).join("") +
       '<span class="muted">name who should redo their take; leave empty for everyone</span></div><textarea id="reply" placeholder="What should change?"></textarea><div class="row"><button class="btn primary" id="send">Send back</button></div>' + (canResults ? resultsBox(false) : "") + '<div id="e"></div></div>';
   } else if (m.waiting === "code_questions") {
-    title = "Before Tinker writes the code"; h = '<div class="act-panel">' + last +
+    title = "Before Tinker writes the code"; h = '<div class="act-panel">' +
       '<label class="f">Format</label><div class="seg"><label><input type="radio" name="fmt" value="a Python script" checked>Python script</label><label><input type="radio" name="fmt" value="a Jupyter notebook (.ipynb)">Jupyter notebook</label></div>' +
       '<label class="f">Compute you have</label><textarea id="comp" placeholder="Where it runs (laptop, Colab, cloud, cluster), GPU and memory, how many, and how many hours you can spend"></textarea>' +
-      '<label class="f">Already set up (optional)</label><textarea id="have" placeholder="Model weights, libraries or datasets to use; anything not to download"></textarea><div class="row"><button class="btn primary" id="codego">Write the code</button></div><div id="e"></div></div>';
+      '<label class="f">Already set up (optional)</label><textarea id="have" placeholder="Model weights, libraries or datasets to use; anything not to download"></textarea><div class="row"><button class="btn primary" id="codego">Write the code</button></div><div id="e"></div>' + (last ? '<details class="rbox"><summary>Notes from the approval step</summary>' + last + "</details>" : "") + "</div>";
   } else if (m.waiting === "protocol_questions") {
-    title = "Before Tinker writes the protocol"; h = '<div class="act-panel">' + last +
+    title = "Before Tinker writes the protocol"; h = '<div class="act-panel">' +
       '<label class="f">Setting</label><textarea id="pset" placeholder="Where it runs (lab, clinic, online, field site) and the equipment, materials or instruments you have"></textarea>' +
       '<label class="f">People and time</label><textarea id="ppl" placeholder="Who can run it, how many participants, samples or sites you can reach, and over how long"></textarea>' +
       '<label class="f">Approvals</label><textarea id="papp" placeholder="Which of the approvals in the plan you already have or have applied for"></textarea>' +
       '<label class="f">Analysis script</label><div class="seg"><label><input type="radio" name="pan" value="none: use the results Quorum computes from the data sheet" checked>None, Quorum computes it</label><label><input type="radio" name="pan" value="an R script">R script</label><label><input type="radio" name="pan" value="a Python script">Python script</label></div>' +
-      '<div class="row"><button class="btn primary" id="protgo">Write the protocol</button></div><div id="e"></div></div>';
+      '<div class="row"><button class="btn primary" id="protgo">Write the protocol</button></div><div id="e"></div>' + (last ? '<details class="rbox"><summary>Notes from the approval step</summary>' + last + "</details>" : "") + "</div>";
   } else if (m.waiting === "results") {
     var lab = m.study_type && m.study_type !== "computational";
     title = lab ? "Run the study, then bring the data back" : "Run it, then bring the results back"; h = '<div class="act-panel">' + last +
@@ -639,7 +672,13 @@ function embed(id, waited) {
       $("act").innerHTML = '<p>The panel is working. <a href="/#/run/' + id + '">Watch its progress</a>.</p>';
       setTimeout(function () { embed(id, true); }, 2500);
     } else if (waited) location.reload();  // the report above has changed too
-    else drawAct(derive());
+    else {
+      drawAct(derive());
+      if (ON_SESSION_PAGE[v.meta.waiting]) {  // the questions after approval go first, not under the whole report
+        var call = document.getElementById("call"), main = document.querySelector("main"), head = main && main.querySelector("header");
+        if (call && head) { head.after(call); var dt = call.querySelector("details"); if (dt) dt.open = true; call.scrollIntoView({block: "start"}); }
+      }
+    }
   }).catch(function (e) { $("act").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
 }
 

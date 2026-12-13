@@ -21,13 +21,13 @@ label.f{display:block;margin:12px 0 4px;font-weight:600;font-size:13.5px}
 .top{display:flex;align-items:center;justify-content:space-between;margin:0 0 14px}.top .brand{margin:0 6px}
 .btn.mini{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;font-size:12.5px;border-radius:8px}
 .proj{display:flex;align-items:center;gap:4px;min-height:26px}.pname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.srow{position:relative;border-radius:10px}.srow:hover,.srow.on{background:#f4f4f7}.srow .item:hover{background:none}.srow .item{padding-right:60px}
+.srow{position:relative;border-radius:10px}.srow:hover,.srow.on{background:#f4f4f7}.srow .item:hover{background:none}.srow .item{padding-right:36px}
 .item .t{display:block;font-weight:500}
 .acts{display:flex;gap:1px}.srow .acts{position:absolute;right:6px;top:6px}
 .acts button{width:24px;height:24px;display:grid;place-items:center;border:0;background:none;border-radius:6px;color:var(--muted);cursor:pointer;padding:0}
 .acts button:hover{background:#e6e6eb;color:var(--ink)}.acts button[data-act=del]:hover{background:#fee2e2;color:#b91c1c}
 .acts svg,.btn.mini svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.editing .acts{display:none}.editing .item{padding-right:10px}input.rename{padding:3px 7px;font-size:13px;border-radius:7px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)}
+.editing .acts,.editing .more{display:none}.editing .item{padding-right:10px}input.rename{padding:3px 7px;font-size:13px;border-radius:7px;text-transform:none;letter-spacing:0;font-weight:500;color:var(--ink)}
 /* faces */
 .face{width:46px;height:46px;border-radius:50%;display:block}.face.s{width:30px;height:30px}
 /* stages */
@@ -108,3 +108,12 @@ blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid #d4d4d8;color:#3f
 .keep{grid-column:1/-1}.keep .choices,.stypes{grid-template-columns:repeat(auto-fit,minmax(210px,1fr))}
 .item.srcs{color:var(--muted);font-size:12.5px}.item.srcs small{display:inline;margin-left:4px}
 .srctable td small{display:block;color:var(--muted);font-size:12px}.srctable td{vertical-align:top}
+/* session row: three-dot menu */
+.srow .more{position:absolute;right:6px;top:6px}.srow.open-menu{z-index:5}
+.more .dots{width:24px;height:24px;display:grid;place-items:center;border:0;background:none;border-radius:6px;color:var(--muted);cursor:pointer;padding:0}
+.more .dots:hover,.more.open .dots{background:#e6e6eb;color:var(--ink)}.more .dots svg{width:16px;height:16px;fill:currentColor;stroke:currentColor;stroke-width:1}
+.more .menu{display:none;position:absolute;right:0;top:28px;z-index:20;min-width:130px;padding:4px;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px -8px rgba(0,0,0,.2)}
+.more.open .menu{display:flex;flex-direction:column}
+.more .menu button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;text-align:left;padding:6px 10px;border-radius:7px;font-size:13px;color:var(--ink);cursor:pointer}
+.more .menu button:hover{background:#f4f4f7}.more .menu button[data-act=del]{color:#b91c1c}.more .menu button[data-act=del]:hover{background:#fee2e2}
+.more .menu svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}

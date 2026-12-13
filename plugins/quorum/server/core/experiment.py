@@ -127,7 +127,7 @@ def save_code(project: str, session_id: str, fmt: str, files: list, compute: str
     if errors:
         raise ValueError("Nothing was saved. " + " ".join(errors))
 
-    folder = store.project_dir(project) / "experiments" / f"{session_id}-d{d['n']}"
+    folder = store.project_dir(project) / "experiments" / f"{record['id']}-d{d['n']}"
     old = [p for p in folder.glob("*") if p.is_file()] if folder.exists() else []
     if old:  # never overwrite code the human may have edited
         keep = folder / f"previous-{datetime.datetime.now():%Y%m%d-%H%M%S-%f}"
@@ -190,7 +190,7 @@ def save_protocol(project: str, session_id: str, files: list, setting: str) -> d
     missing += [b["name"] for b in plan["benchmarks"] if b["name"] not in given["PROTOCOL.md"]]
     if errors:
         raise ValueError("Nothing was saved. " + " ".join(errors))
-    folder = store.project_dir(project) / "experiments" / f"{session_id}-d{d['n']}"
+    folder = store.project_dir(project) / "experiments" / f"{record['id']}-d{d['n']}"
     old = [p for p in folder.glob("*") if p.is_file()] if folder.exists() else []
     if old:  # never overwrite what the human may have edited or filled in
         keep = folder / f"previous-{datetime.datetime.now():%Y%m%d-%H%M%S-%f}"
