@@ -102,8 +102,11 @@ function side() {
   if (state.editing) return;  // don't redraw under someone typing a new name
   var h = state.home, out = '<div class="top"><a class="brand" href="#/">Quorum</a><button type="button" class="btn mini" id="newp" title="Start a new project">' + ICON.plus + "Project</button></div>" +
     '<button class="btn primary" style="width:100%" id="newq">+ New question</button>';
-  if (state.toc.length) out += '<div class="proj">In this report</div>' + state.toc.map(function (x) { return '<button class="item" data-go="' + x[0] + '">' + x[1] + "</button>"; }).join("");
-  if (!h) { $("side").innerHTML = out; bindSide(); return; }
+  if (state.toc.length) out += '<div class="proj">In this report</div><ol class="tl">' + state.toc.map(function (x) {
+    var who = String(x[1]).toLowerCase(), dot = x[2] && PEOPLE[who] ? face(who) : "<i></i>";
+    return '<li><button type="button" class="' + (x[2] || "") + '"' + (x[3] ? ' style="--c:' + esc(x[3]) + '"' : "") + ' data-go="' + esc(x[0]) + '">' + dot + "<span>" + esc(x[1]) + "</span></button></li>";
+  }).join("") + "</ol>";
+  if (!h) { $("side").innerHTML = out; bindSide(); spy(); return; }
   function row(attrs, href, title, full, sub, on) {
     return '<div class="srow' + (on ? " on" : "") + '"' + attrs + '><a class="item" href="' + href + '" title="' + esc(full) + '"><span class="t">' + esc(title) + "</span><small>" + sub + "</small></a>" + moreMenu("“" + title + "”") + "</div>";
   }
@@ -121,7 +124,7 @@ function side() {
     }).join("") || '<div class="muted" style="margin-left:10px">No questions yet</div>';
     out += '<a class="item srcs' + (state.sources === p.name ? " on" : "") + '" href="#/sources/' + encodeURIComponent(p.name) + '">Sources <small>' + (p.sources ? p.sources + (p.sources === 1 ? " paper" : " papers") : "none yet") + "</small></a>";
   });
-  $("side").innerHTML = out; bindSide();
+  $("side").innerHTML = out; bindSide(); spy();
   if (h.titling && !state.titleTimer) state.titleTimer = setTimeout(function () { state.titleTimer = null; refreshHome(); }, 4000);
 }
 function goNew(project) {
@@ -184,10 +187,22 @@ function show(id) {  // a section, or anything inside one: open what holds it, t
   el.scrollIntoView({behavior: "smooth", block: "start"});
 }
 document.addEventListener("click", function (e) { var a = e.target.closest("#main a[data-go]"); if (a) { e.preventDefault(); show(a.getAttribute("data-go")); } });
-function toc() {
-  var list = state.meta && state.meta.status === "running" ? [] : [].map.call(document.querySelectorAll("#main details.sec"), function (d) { return [d.id, d.getAttribute("data-t")]; });
+function toc() {  // [id, title, sub?, colour?]: every section, and under the debate its rounds and who spoke
+  var list = [];
+  if (!(state.meta && state.meta.status === "running")) [].forEach.call(document.querySelectorAll("#main details.sec"), function (d) {
+    list.push([d.id, d.getAttribute("data-t")]);
+    if (d.id === "debate") (state.stops || []).forEach(function (s) { if ($(s[0])) list.push([s[0], s[1], /^r\d+$/.test(s[0]) ? "" : "sub", s[2]]); });
+  });
   if (JSON.stringify(list) !== JSON.stringify(state.toc)) { state.toc = list; side(); }
 }
+function spy() {  // light up the section on screen
+  var links = [].slice.call(document.querySelectorAll("#side .tl [data-go]")), on = null;
+  links.forEach(function (a) { var t = $(a.getAttribute("data-go")); if (t && t.getClientRects().length && t.getBoundingClientRect().top < 140) on = a; });
+  if (links.length && innerHeight + scrollY >= document.documentElement.scrollHeight - 4) on = links[links.length - 1];
+  links.forEach(function (a) { a.classList.toggle("on", a === (on || links[0])); });
+}
+addEventListener("scroll", spy, {passive: true});
+document.addEventListener("toggle", spy, true);
 function sec(key, title, html) {
   return '<details class="sec" id="s-' + key + '" data-t="' + title + '"' + (state.closed["s-" + key] ? "" : " open") + "><summary><h2>" + title + "</h2></summary>" + html + "</details>";
 }
@@ -411,7 +426,7 @@ function loadRecord(m, running) {
   state.recordSig = sig;
   api("/api/session?project=" + encodeURIComponent(m.project) + "&session=" + encodeURIComponent(m.session)).then(function (v) {
     if (state.recordSig !== sig) return;
-    state.record = true; state.feedSig = "";
+    state.record = true; state.feedSig = ""; state.stops = v.stops;
     $("record").innerHTML = v.html; $("mapbox").innerHTML = "";
     wireMap($("record").querySelector(".graph"));
     drawFeed(); toc();
@@ -716,7 +731,7 @@ function openSession(project, sid) {
       api("/api/start", {project: project, continue: sid}).then(function (r) { location.hash = "#/run/" + r.run; })
         .catch(function (e) { $("e").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; $("cont").disabled = false; });
     };
-    $("record").innerHTML = v.html; wireMap($("record").querySelector(".graph")); toc();
+    state.stops = v.stops; $("record").innerHTML = v.html; wireMap($("record").querySelector(".graph")); toc();
   }).catch(function (e) { $("record").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; });
 }
 
