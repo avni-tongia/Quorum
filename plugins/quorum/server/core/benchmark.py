@@ -281,7 +281,7 @@ def _compact_json(template: dict) -> str:
 
 
 def results_contract_markdown(plan: dict) -> str:
-    """Appended to the coding-agent prompt by code, so the template is exact."""
+    """The exact results format, built by code from the plan."""
     reporting = "\n".join(f"- {r['name']} ({r['kind'] or 'table'}): {r['contents']}" for r in plan["reporting"]) or "- One table per benchmark with every condition."
     return f"""## Results contract (required)
 

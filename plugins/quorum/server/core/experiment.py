@@ -54,13 +54,11 @@ def spec(project: str, session_id: str) -> dict:
     plan = d.get("plan") or {}
     if not plan.get("applicable"):
         raise ValueError("The approved decision has no benchmark plan, so there is no experiment to code.")
-    path = d.get("experiment_prompt_path")
-    prompt = Path(path).read_text().split("\n## Results contract (required)")[0] if path and Path(path).is_file() else ""
     if not benchmark.is_computational(plan):
         return {"decision": d["outcome"], "study_type": plan["study_type"], "plan": benchmark.plan_markdown(plan),
                 "cells": [{"measure": b, "condition": c} for b, c in benchmark.cells(plan)], "data_sheet_columns": list(benchmark.SHEET_COLUMNS),
                 "rules": PROTOCOL_RULES, "save_with": "save_protocol", "setup": d.get("setup") or {}}
-    return {"decision": d["outcome"], "plan": benchmark.plan_markdown(plan), "experiment_prompt": prompt,
+    return {"decision": d["outcome"], "plan": benchmark.plan_markdown(plan),
             "cells": [{"benchmark": b, "condition": c} for b, c in benchmark.cells(plan)], "runtime_api": API, "rules": RULES,
             "main_file": MAIN, "setup": d.get("setup") or {}}
 

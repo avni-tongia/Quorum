@@ -8,7 +8,7 @@ never touches it:
     <project>/brief.md            running notes future sessions read first
     <project>/decisions.md        every approved decision (regenerated from sessions)
     <project>/sessions/<id>.json  each session's full record, and <id>.md to read
-    <project>/experiments/        coding-agent prompts written on approval
+    <project>/experiments/        code or protocols written after approval
     <project>/results/            results files exactly as they were handed over
     <project>/snapshots/          research snapshots
 
@@ -407,26 +407,6 @@ def _decision(record: dict, decision_n: Optional[int]) -> dict:
         if d["n"] == decision_n:
             return d
     raise ValueError(f"No decision {decision_n} in this session.")
-
-
-def save_experiment_prompt(project: str, session_id: str, prompt_markdown: str, decision_n: Optional[int] = None) -> dict:
-    """Saves the coding-agent prompt. The results contract is appended here, by code, so the
-    template matches the approved plan exactly no matter what the model wrote."""
-    record = load_session(project, session_id)
-    d = _decision(record, decision_n)
-    text = (prompt_markdown or "").rstrip()
-    if not text:
-        raise ValueError("prompt_markdown is empty.")
-    plan = d.get("plan") or {}
-    if plan.get("applicable"):
-        text = re.split(r"\n#+ Results contract \(required\)", text)[0].rstrip()  # drop any copy the model wrote
-        text += "\n\n" + benchmark.results_contract_markdown(plan)
-    path = project_dir(project) / "experiments" / f"{session_id}-d{d['n']}.md"
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text + "\n")
-    d["experiment_prompt_path"] = str(path)
-    _write_session(project, record)
-    return {"path": str(path), "prompt": text}
 
 
 def attach_results(project: str, session_id: str, results_text: str, filename: str = "results.json",

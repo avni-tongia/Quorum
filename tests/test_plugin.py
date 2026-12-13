@@ -83,7 +83,7 @@ class Structure(unittest.TestCase):
             for name in re.findall(r"`quorum:([a-z-]+)`", body):
                 self.assertIn(name, agent_names, f"{path}: refers to missing agent quorum:{name}")
             for tool in re.findall(r"`(\w+)`", body):
-                if tool in {"record_decision", "save_experiment_prompt", "attach_results", "save_session", "get_session", "snapshot", "show_page", "annotate_session", "set_hypothesis", "set_reading_level", "get_level_texts", "save_level_texts", "metrics", "get_experiment_spec", "save_experiment_code", "open_app", "get_paper_inputs", "save_paper"}:
+                if tool in {"record_decision", "attach_results", "save_session", "get_session", "snapshot", "show_page", "annotate_session", "set_hypothesis", "set_reading_level", "get_level_texts", "save_level_texts", "metrics", "get_experiment_spec", "save_experiment_code", "open_app", "get_paper_inputs", "save_paper"}:
                     self.assertIn(MCP_PREFIX + tool, server_tools)
 
 
@@ -138,12 +138,7 @@ class Server(unittest.TestCase):
 
         err, decided = self.call("record_decision", {"project": "demo", "session_id": sid, "outcome": "s", "benchmark_plan": plan})
         self.assertIn("## Results contract (required)", decided["results_contract"])
-        err, saved_prompt = self.call("save_experiment_prompt", {"project": "demo", "session_id": sid,
-                                                                 "prompt_markdown": "# X\n\n## Results contract (required)\njunk"})
-        self.assertEqual(saved_prompt["prompt"].count("## Results contract (required)"), 1)
-        self.assertNotIn("junk", saved_prompt["prompt"])
-
-        template = benchmark.extract_json(saved_prompt["prompt"])[0]
+        template = benchmark.extract_json(decided["results_contract"])[0]
         for i, cell in enumerate(template["cells"]):
             cell.update(value=0.5 + 0.1 * i, ci_low=0.4, ci_high=0.8, n=100, seeds=[1, 2, 3])
         path = Path(self.tmp.name) / "results.json"

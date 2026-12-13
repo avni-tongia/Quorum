@@ -3,7 +3,7 @@ name: research
 description: Run a Quorum research session — a panel of Claude persona subagents maps prior work, takes independent positions, debates, and brings back a recommendation with a benchmark plan for the human to approve. Also continues a saved session.
 argument-hint: <project> [type:computational|lab|human|field] <question>   |   <project> continue <session-id>
 disable-model-invocation: true
-allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__save_protocol mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__record_decision mcp__plugin_quorum_research__save_experiment_prompt mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__set_reading_level mcp__plugin_quorum_research__get_level_texts mcp__plugin_quorum_research__save_level_texts mcp__plugin_quorum_research__get_experiment_spec mcp__plugin_quorum_research__save_experiment_code mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source
+allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__save_protocol mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__record_decision mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__set_reading_level mcp__plugin_quorum_research__get_level_texts mcp__plugin_quorum_research__save_level_texts mcp__plugin_quorum_research__get_experiment_spec mcp__plugin_quorum_research__save_experiment_code mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source
 ---
 
 # Quorum research session
@@ -17,10 +17,10 @@ The panel, as subagents of this plugin:
 | Lexi | `quorum:literature-reviewer` | prior work, citation checks, opens the discussion |
 | Sage | `quorum:domain-expert` | the field's strongest technical answer |
 | Flint | `quorum:critic` | the weak point before anyone commits |
-| Tinker | `quorum:experiment-designer` | makes it testable; benchmark plan; experiment prompt |
+| Tinker | `quorum:experiment-designer` | makes it testable; the plan; then code or a protocol |
 | Verity | `quorum:fact-checker` | checks the claims made |
 
-The `research` MCP tools (`list_projects`, `create_project`, `get_project_context`, `verify_citations`, `save_session`, `get_session`, `record_decision`, `save_experiment_prompt`, `attach_results`, `snapshot`) are plain code. They own storage, citation verification, benchmark plans, the results contract and snapshots. Use them exactly as below. **Never state that a paper exists, or write a result number, unless one of these tools gave it to you.**
+The `research` MCP tools (`list_projects`, `create_project`, `get_project_context`, `verify_citations`, `save_session`, `get_session`, `record_decision`, `attach_results`, `snapshot`) are plain code. They own storage, citation verification, benchmark plans, the results contract and snapshots. Use them exactly as below. **Never state that a paper exists, or write a result number, unless one of these tools gave it to you.**
 
 Arguments: `$ARGUMENTS`
 
@@ -169,9 +169,8 @@ Then post the checkpoint. It is read by a person, so lead with the answer and pu
 
 - **`approve`** (or yes / ok / looks good):
   1. Call `record_decision` with `outcome` set to the recommendation summary. Pass the `benchmark_plan` exactly as the human saw it, plus a 2–4 sentence `brief_update`.
-  2. If the plan is applicable and computational, spawn Tinker with the **EXPERIMENT PROMPT** task. Give it the decision, the plan, the verified works, the flagged claims and the full notes. Call `save_experiment_prompt` with its text; the server appends the exact results contract. Don't show the prompt.
-  3. Call `show_page`. Post one line and nothing more about the approval: `✅ Approved. Decision <n> is recorded; Tinker's experiment brief is saved to <path>.` Don't restate the decision, the brief, a snapshot or the citations: they are on the session page.
-  4. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop.
+  2. Call `show_page`. Post one line and nothing more about the approval: `✅ Approved. Decision <n> is recorded.` Don't restate the decision, a snapshot or the citations: they are on the session page.
+  3. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop.
 - **`approve <persona>`:** the same, but the `outcome` is that persona's own position, with `basis: "persona"` and its name. First re-run step 7 for that position, because the plan must match what was approved.
 - **`accept H1`, `reject H2 because …`, `H3 is inconclusive`:** call `set_hypothesis` with their reason in their words, then `show_page`. This settles a hypothesis, not the decision. Only the human does this; never infer it from results or from the panel.
 - **Anything else is guidance.** Append round n+1 with `guidance` set to their words, verbatim.

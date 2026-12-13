@@ -26,7 +26,7 @@ DEFAULT_PROTOCOL = "2025-06-18"
 MAX_RESULTS_FILE_BYTES = 2_000_000
 INSTRUCTIONS = (
     "Storage and exact checks for Quorum research sessions: projects, saved sessions, citation verification "
-    "against OpenAlex and arXiv, approved decisions with benchmark plans, the coding-agent results contract, "
+    "against OpenAlex and arXiv, approved decisions with benchmark plans, the results contract, "
     "results parsing and research snapshots. Use it as the /quorum:research skill describes."
 )
 
@@ -87,10 +87,6 @@ TOOLS = [
            "basis": {"type": "string", "enum": ["group", "persona"]}, "persona": {"type": "string"},
            "brief_update": {"type": "string", "description": "2-4 sentences of durable context for future sessions."}},
           ["project", "session_id", "outcome"]),
-    _tool("save_experiment_prompt",
-          "Save the coding-agent prompt for the latest decision. The server appends the exact results contract itself; do not write one.",
-          {"project": PROJECT, "session_id": SESSION, "prompt_markdown": {"type": "string"}, "decision_n": {"type": "integer"}},
-          ["project", "session_id", "prompt_markdown"]),
     _tool("attach_results",
           "Read an experiment's results file by code, check it against the approved plan, record it, and return the results table.",
           {"project": PROJECT, "session_id": SESSION,
@@ -130,7 +126,7 @@ TOOLS = [
           "How Quorum is doing, counted by code: research quality per session, tokens/time/searches per helper from Claude Code's local logs, server errors, and what needs attention. Writes a page too.",
           {"project": PROJECT, "open": {"type": "boolean", "description": "Open the page in the browser. Default true."}}, []),
     _tool("get_experiment_spec",
-          "What to code for the approved decision: the plan, the experiment prompt, the exact cells, the checkpoint helper's API and the coding rules.",
+          "What to code for the approved decision: the plan, the exact cells, the checkpoint helper's API and the coding rules.",
           {"project": PROJECT, "session_id": SESSION}, ["project", "session_id"]),
     _tool("save_experiment_code",
           "Save experiment code for the approved decision. The server adds the checkpoint-and-results helper, builds the notebook if asked, and checks syntax and structure without running anything.",
@@ -250,8 +246,6 @@ def _call(name: str, args: dict):
     if name == "record_decision":
         return store.record_decision(args["project"], args["session_id"], args["outcome"], args.get("benchmark_plan"),
                                      args.get("basis", "group"), args.get("persona", ""), args.get("brief_update", ""))
-    if name == "save_experiment_prompt":
-        return store.save_experiment_prompt(args["project"], args["session_id"], args["prompt_markdown"], args.get("decision_n"))
     if name == "attach_results":
         text = args.get("results_text") or ""
         if args.get("results_path"):

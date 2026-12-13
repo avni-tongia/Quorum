@@ -8,7 +8,7 @@ var PEOPLE = {
 };
 var STAGES = [["literature", "Literature"], ["takes", "Independent takes"], ["discussion", "Discussion"], ["checks", "Prior art & facts"], ["plan", "Experiment plan"], ["call", "Your call"]];
 var STAGE_NAME = {literature: "Literature review", takes: "Independent takes", discussion: "Discussion", checks: "Prior art and fact-check", plan: "Experiment plan",
-  approval: "Coding-agent prompt", code: "Experiment code or protocol", paper: "Paper draft", levels: "Easier versions", work: "Working"};
+  approval: "Experiment brief", code: "Experiment code or protocol", paper: "Paper draft", levels: "Easier versions", work: "Working"};
 var PARTS = [["all", "The whole session", "literature, discussion, checks, a recommendation and a plan, for you to approve", "Whole session"],
   ["literature", "Just the literature map", "prior work as a connected map, with the published numbers to beat", "Literature map"],
   ["discuss", "Just the discussion", "independent takes, then a debate", "Discussion"],
@@ -340,7 +340,7 @@ function stageState(d, key) {
   if (!list.length) return "";
   var busy = list.some(function (a) { return a.state === "start"; });
   var later = STAGES.map(function (s) { return s[0]; }).slice(STAGES.map(function (s) { return s[0]; }).indexOf(key) + 1).some(function (k) { return d.stageSeen[k] != null; });
-  return busy ? "on" : (later || !running || d.stageSeen.approval != null ? "done" : "on");
+  return busy ? "on" : (later || !running || d.stageSeen.code != null ? "done" : "on");
 }
 function drawRun() {
   var m = state.meta, d = derive(), running = m.status === "running";
@@ -352,7 +352,7 @@ function drawRun() {
   if (running) $("cancel").onclick = function () { api("/api/cancel", {run: m.id}); };
   var scope = m.scope || "all", shown = STAGES.filter(function (s) { return scope === "all" || (SCOPE_STAGES[scope] || []).indexOf(s[0]) >= 0 || d.stageSeen[s[0]] != null; });
   var chips = shown.map(function (s) { return '<div class="stage ' + stageState(d, s[0]) + '">' + s[1] + "</div>"; });
-  ["approval", "code", "paper"].forEach(function (k) { if (d.stageSeen[k] != null) chips.push('<div class="stage ' + (d.order.some(function (a) { return a.stage === k && a.state === "start"; }) ? "on" : "done") + '">' + STAGE_NAME[k] + "</div>"); });
+  ["code", "paper"].forEach(function (k) { if (d.stageSeen[k] != null) chips.push('<div class="stage ' + (d.order.some(function (a) { return a.stage === k && a.state === "start"; }) ? "on" : "done") + '">' + STAGE_NAME[k] + "</div>"); });
   $("stages").innerHTML = chips.join("");
   var cast = (scope === "all" ? ["lexi", "sage", "flint", "tinker", "verity"] : ["lexi", "sage", "flint", "tinker", "verity"].filter(function (w) { return d.order.some(function (a) { return a.who === w; }); })).concat(["quill", "orchestrator"]).map(function (w) {
     var mine = d.order.filter(function (a) { return a.who === w; }), working = mine.some(function (a) { return a.state === "start"; }), done = mine.length && !working;
@@ -584,7 +584,7 @@ function drawAct(d) {
   box.innerHTML = state.embedded ? (title === "Your call" ? "" : "<h3>" + title + "</h3>") + h : sec("call", title, h);
   bindAct(d);
   if (state.wasRunning) {  // a first report starts at the top; anything after your call goes straight to what is new
-    if (d.order.some(function (a) { return a.stage === "approval" || a.stage === "code" || a.stage === "paper"; })) box.scrollIntoView({block: "start"}); else scrollTo(0, 0);
+    if (d.order.some(function (a) { return a.stage === "code" || a.stage === "paper"; })) box.scrollIntoView({block: "start"}); else scrollTo(0, 0);
   }
 }
 function resultsBox(open) {

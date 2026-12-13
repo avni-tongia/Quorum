@@ -32,7 +32,7 @@ WHO = {"literature-reviewer": "lexi", "domain-expert": "sage", "critic": "flint"
        "fact-checker": "verity", "explainer": "explainer", "paper-writer": "quill"}
 TASKS = (("LITERATURE REVIEW", "literature"), ("INDIVIDUAL TAKE", "takes"), ("OPENING THE DISCUSSION", "discussion"),
          ("DISCUSSION TURN", "discussion"), ("PRIOR-ART CHECK", "checks"), ("BENCHMARK PLAN", "plan"),
-         ("EXPERIMENT PROMPT", "approval"), ("EXPERIMENT CODE", "code"), ("STUDY PROTOCOL", "code"), ("PAPER DRAFT", "paper"))
+         ("EXPERIMENT CODE", "code"), ("STUDY PROTOCOL", "code"), ("PAPER DRAFT", "paper"))
 PARTS = ("literature", "discuss", "checks", "benchmark")  # parts of a session that can be run on their own
 RUN_ID = re.compile(r"^[a-f0-9]{10}$")
 MAX_BODY = 3_000_000
@@ -170,7 +170,7 @@ class Translator:
             return []
         if parent is None and name.startswith("mcp__"):
             label = {"save_session": "saving the session", "record_decision": "recording your decision",
-                     "save_experiment_prompt": "saving the coding-agent prompt", "save_experiment_code": "saving the code", "save_protocol": "saving the protocol and data sheet",
+                     "save_experiment_code": "saving the code", "save_protocol": "saving the protocol and data sheet",
                      "add_sources": "adding your papers", "read_source": "reading your papers", "list_sources": "listing your papers",
                      "show_page": "opening the session page", "save_paper": "saving the paper draft", "get_project_context": "reading the project"}.get(_short(name))
             return [{"k": "activity", "who": "orchestrator", "text": label}] if label else []
