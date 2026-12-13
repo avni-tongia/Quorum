@@ -514,7 +514,7 @@ function wireMap(g) {
 }
 
 function sections(text) {
-  var parts = {}, key = "", re = /^(POSITION|REASONING|CONFIDENCE|SOURCES|FROM YOUR NOTES|OPEN QUESTIONS|LANDSCAPE|WORKS|GAPS|CONFIRMED|FLAGGED|MAP|REPORTED NUMBERS)\s*:\s*/;
+  var parts = {}, key = "", re = /^\s*[#*_\s]*(POSITION|REASONING|CONFIDENCE|SOURCES|FROM YOUR NOTES|OPEN QUESTIONS|LANDSCAPE|WORKS|GAPS|CONFIRMED|FLAGGED|MAP|REPORTED NUMBERS)[*_\s]*(?::[*_\s]*|$)/;  // "MAP:", "**MAP:**" or a bare "**MAP**" heading line
   String(text || "").split("\n").forEach(function (line) {
     var m = line.match(re); if (m) { key = m[1]; parts[key] = line.slice(m[0].length); } else if (key) parts[key] += "\n" + line; else parts._ = (parts._ || "") + line + "\n";
   });

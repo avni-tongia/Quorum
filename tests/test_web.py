@@ -134,6 +134,15 @@ class WebApp(unittest.TestCase):
         for proc in self.webapp.WRITING.values():
             proc.wait(timeout=10)
 
+    def test_lexis_map_is_drawn_whichever_way_she_writes_the_headings(self):
+        graph = '{"ideas":[{"id":"I1","kind":"method","label":"Seeds","works":[1]},{"id":"I2","kind":"finding","label":"Collapse","works":[1]}]}'
+        works = "1. A. Author (2024). Seeds | arXiv:2401.00001 | tried seeds | verified"
+        for heading in ("{}: ", "**{}:** ", "  **{}**\n  ", "## {}\n"):
+            text = "\n".join(heading.format(k) + v for k, v in (("LANDSCAPE", "Some work."), ("WORKS", works), ("MAP", graph)))
+            drawn = self.webapp.literature_map(text)
+            self.assertEqual((drawn.get("papers"), drawn.get("topics")), (1, 2), heading)
+        self.assertEqual(self.webapp.literature_map("MAP-Elites is a method. No map here."), {})
+
     def test_keeps_strangers_out(self):
         self.assertEqual(self.call("GET", "/api/home", cookie=False)[0], 401)
         status, _, r = self.call("GET", f"/?t={self.app.token}", cookie=False)

@@ -77,10 +77,10 @@ def literature_map(text: str) -> dict:
     graph the session page draws. Returns {} when the MAP isn't usable, so the page just skips it."""
     parts, key = {}, ""
     for line in str(text).split("\n"):
-        m = re.match(r"^(LANDSCAPE|WORKS|GAPS|MAP|REPORTED NUMBERS)\s*:\s*(.*)$", line)
+        m = re.match(r"^\s*[#*_\s]*(LANDSCAPE|WORKS|GAPS|MAP|REPORTED NUMBERS)[*_\s]*(?::[*_\s]*(.*)|$)", line)  # "MAP:", "**MAP:**" or a bare "**MAP**"
         if m:
             key = m.group(1)
-            parts[key] = m.group(2)
+            parts[key] = m.group(2) or ""
         elif key:
             parts[key] += "\n" + line
     raw = parts.get("MAP", "")
