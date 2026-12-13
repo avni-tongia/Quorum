@@ -129,10 +129,12 @@ blockquote{margin:8px 0;padding:2px 12px;border-left:3px solid #d4d4d8;color:#3f
 .track li{flex:1 1 0;min-width:0;position:relative}.track li:before{content:"";position:absolute;left:-50%;right:50%;top:10px;height:2px;background:#e5e7eb}.track li:first-child:before{display:none}
 .track li.done:before,.track li.on:before{background:#16a34a}
 .track button{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;border:0;background:none;padding:0 2px;color:#9ca3af;font:inherit;font-size:12.5px;font-weight:600;line-height:1.25;text-align:center;cursor:pointer;position:relative;z-index:1}
-.track button:disabled{cursor:default}.track span{max-width:100%;overflow-wrap:anywhere}
+.track button:disabled{cursor:default}.track span{max-width:100%;hyphens:auto}
 .track i{width:20px;height:20px;box-sizing:border-box;border-radius:50%;background:#fff;border:2px solid #d4d4d8;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}
 .track .done button{color:#166534}.track .done i{background:#16a34a;border-color:#16a34a}.track .done i:before{content:"✓"}
 .track .on button{color:#3730a3}.track .on i{border-color:#4f46e5;background:#4f46e5;animation:beat 1.4s ease-out infinite}
 .track button:not(:disabled):hover span{text-decoration:underline}
 @keyframes beat{0%{box-shadow:0 0 0 0 rgba(79,70,229,.45)}100%{box-shadow:0 0 0 9px rgba(79,70,229,0)}}
 .member small{display:block;color:var(--muted);font-size:11px;line-height:1.25}
+.track{position:sticky;top:0;z-index:6;background:#fff;padding:12px 0 8px;margin-top:8px}
+#main [id]{scroll-margin-top:90px}

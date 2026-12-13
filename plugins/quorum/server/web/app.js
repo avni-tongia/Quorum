@@ -6,7 +6,8 @@ var PEOPLE = {
   verity: {n: "Verity", r: "Fact-checker", c: "#b45309"}, orchestrator: {n: "Orchestrator", r: "Runs the session", c: "#111827"},
   quill: {n: "Quill", r: "Paper writer", c: "#1d4ed8"}, you: {n: "You", r: "", c: "#4f46e5"}, explainer: {n: "Explainer", r: "Easier versions", c: "#db2777"}
 };
-var STAGES = [["literature", "Literature"], ["takes", "Independent takes"], ["discussion", "Discussion"], ["checks", "Prior art & facts"], ["plan", "Experiment plan"], ["call", "Your call"]];
+var STAGES = [["literature", "Literature"], ["takes", "Independent takes"], ["discussion", "Discussion"], ["checks", "Prior art & facts"], ["plan", "Experiment plan"], ["call", "Checkpoint 1"],
+  ["code", "Experiment code"], ["results", "Results"], ["review", "Results review"], ["call2", "Checkpoint 2"], ["paper", "Paper"]];
 var STAGE_NAME = {literature: "Literature review", takes: "Independent takes", discussion: "Discussion", checks: "Prior art and fact-check", plan: "Experiment plan",
   approval: "Experiment brief", review: "Results review", code: "Experiment code or protocol", paper: "Paper draft", levels: "Easier versions", work: "Working"};
 var PARTS = [["all", "The whole session", "literature, discussion, checks, a recommendation and a plan, for you to approve", "Whole session"],
@@ -15,7 +16,8 @@ var PARTS = [["all", "The whole session", "literature, discussion, checks, a rec
   ["checks", "Just the checks", "prior art on the directions, and a fact-check", "Checks"],
   ["benchmark", "Just the experiment plan", "the experiment, its conditions and the bars to clear", "Experiment plan"]];
 var STAGE_AT = {literature: ["papers", "s-map", "s-literature-1"], takes: ["r1", "debate", "s-takes-1"], discussion: ["r1-talk", "debate", "s-discussion-1"],
-  checks: ["checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["act"], code: ["s-files-1", "s-code-1"], review: ["s-review-1"], paper: ["s-draft-1"]};  // where each stage's output is on the page
+  checks: ["checks", "s-checks-1"], plan: ["plan", "s-plan-1"], call: ["decision"], code: ["s-files-1", "s-code-1"], results: ["s-results-1"], review: ["s-review-1"], call2: ["decision"], paper: ["s-draft-1"]};  // where each stage's output is on the page
+var RECORD_ORDER = ["papers", "hypotheses", "debate", "checks", "answer", "plan", "decision"];  // the order things happened; your notes and the glossary go last
 var SCOPE_STAGES = {literature: ["literature"], discuss: ["takes", "discussion"], checks: ["checks"], benchmark: ["plan", "call"]};
 var state = {home: null, run: null, events: [], next: 0, meta: null, open: {}, closed: {}, toc: [], sig: "", timer: null, draft: blankDraft()};
 function blankDraft() { return {q: "", notes: "", name: "", desc: "", project: null, part: "all", level: "", files: [], links: "", keep: "links", stype: "unsure"}; }
@@ -340,7 +342,7 @@ function newQuestion() {
 function stop() { if (state.timer) clearTimeout(state.timer); state.timer = null; }
 function openRun(id) {
   stop(); state.run = id; state.events = []; state.next = 0; state.meta = null; toc(); state.sig = ""; state.open = {}; state.closed = {}; state.feedSig = ""; state.seen = 0; state.mapDone = false;
-  $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="act"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div>';
+  $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div><div id="act"></div><div id="tail" class="sv"></div>';
   state.recordSig = ""; state.record = false;
   $("main").onclick = function (e) {
     var t = e.target.closest("#stages [data-at]");
@@ -389,8 +391,13 @@ function derive() {
   return {agents: agents, order: order, stageSeen: stageSeen, say: say, last: last, act: act, approved: approved, resultsIn: resultsIn, paperDone: paperDone};
 }
 function stageState(d, key) {
-  var meta = state.meta, running = meta.status === "running";
-  if (key === "call") return d.approved ? "done" : (meta.waiting === "checkpoint" && !running ? "on" : "");
+  var meta = state.meta, running = meta.status === "running", w = running ? "" : meta.waiting, busy = function (k) { return d.order.some(function (a) { return a.stage === k && a.state === "start"; }); };
+  if (key === "call") return d.approved || d.resultsIn ? "done" : (w === "checkpoint" ? "on" : "");
+  if (key === "code") return busy("code") || /_questions$/.test(w) ? "on" : d.stageSeen.code != null || d.resultsIn ? "done" : "";
+  if (key === "results") return d.resultsIn ? "done" : w === "results" ? "on" : "";
+  if (key === "review") return busy("review") ? "on" : d.stageSeen.review != null ? "done" : "";
+  if (key === "call2") return d.stageSeen.paper != null || d.paperDone ? "done" : d.resultsIn && w === "checkpoint" ? "on" : "";
+  if (key === "paper") return busy("paper") ? "on" : d.paperDone ? "done" : "";
   var list = d.order.filter(function (a) { return a.stage === key; });
   if (!list.length) return "";
   var busy = list.some(function (a) { return a.state === "start"; });
@@ -405,13 +412,6 @@ function drawRun() {
     (running ? '<div class="row"><button class="btn" id="cancel">Stop</button></div>' : "");
   if (running) $("cancel").onclick = function () { api("/api/cancel", {run: m.id}); };
   var scope = m.scope || "all", shown = STAGES.filter(function (s) { return scope === "all" || (SCOPE_STAGES[scope] || []).indexOf(s[0]) >= 0 || d.stageSeen[s[0]] != null; });
-  var steps = shown.map(function (s) { return [s[0], s[1], stageState(d, s[0])]; });
-  ["code", "review", "paper"].forEach(function (k) { if (d.stageSeen[k] != null) steps.push([k, STAGE_NAME[k], d.order.some(function (a) { return a.stage === k && a.state === "start"; }) ? "on" : "done"]); });
-  var track = steps.map(function (s) {  // a step whose output is on the page is a link to it
-    var at = (STAGE_AT[s[0]] || []).filter(function (x) { return $(x); });
-    return '<li class="' + s[2] + '"><button type="button"' + (at.length && s[2] ? ' data-at="' + at.join(" ") + '"' : " disabled") + "><i></i><span>" + s[1] + "</span></button></li>";
-  }).join("");
-  if ($("stages").innerHTML !== track) $("stages").innerHTML = track;
   var cast = (scope === "all" ? ["lexi", "sage", "flint", "tinker", "verity"] : ["lexi", "sage", "flint", "tinker", "verity"].filter(function (w) { return d.order.some(function (a) { return a.who === w; }); })).concat(["quill", "orchestrator"]).map(function (w) {
     var mine = d.order.filter(function (a) { return a.who === w; }), working = mine.some(function (a) { return a.state === "start"; }), done = mine.length && !working;
     if (w === "orchestrator") { working = running && !d.order.some(function (a) { return a.state === "start"; }); done = !running; }
@@ -424,7 +424,19 @@ function drawRun() {
   drawFeed(d);
   var sig = [m.status, m.waiting, d.approved, d.resultsIn, d.paperDone, state.events.filter(function (e) { return e.k === "error"; }).length].join("|");
   if (sig !== state.sig) { state.sig = sig; drawAct(d); }
+  drawTrack(d, shown, running);
   toc();
+}
+
+function drawTrack(d, shown, running) {
+  var m = state.meta;
+  var lab = m.study_type && m.study_type !== "computational";
+  var steps = shown.map(function (s) { return [s[0], s[0] === "code" && lab ? "Study protocol" : s[1], stageState(d, s[0])]; });
+  var track = steps.map(function (s) {  // a step whose output is on the page is a link to it; the step waiting for you links to your call
+    var at = (s[2] === "on" && !running && $("s-call") ? ["s-call"] : STAGE_AT[s[0]] || []).filter(function (x) { return $(x); });
+    return '<li class="' + s[2] + '"><button type="button"' + (at.length && s[2] ? ' data-at="' + at.join(" ") + '"' : " disabled") + "><i></i><span>" + s[1] + "</span></button></li>";
+  }).join("");
+  if ($("stages").innerHTML !== track) $("stages").innerHTML = track;
 }
 
 // Once a session is saved, its full sections (the same ones a saved session page has) are this page's report.
@@ -442,6 +454,13 @@ function loadRecord(m, running) {
 var LEVEL_NAME = {newcomer: "New to the field", familiar: "Some background", expert: "Expert"};
 function showRecord(v, project, sid) {
   state.stops = v.stops; $("record").innerHTML = v.html;
+  var sv = $("record").querySelector(".sv"), tail = $("tail") || sv;
+  if ($("tail")) $("tail").innerHTML = "";  // in the order it happened: the plan, then your decision, then what followed
+  if (sv) {
+    RECORD_ORDER.concat(["notes", "glossary"]).forEach(function (id) { var e = sv.querySelector("#" + id); if (e) (id === "notes" || id === "glossary" ? tail : sv).appendChild(e); });
+    var dec = sv.querySelector("#decision");
+    if (dec) { dec.setAttribute("data-t", "Checkpoint 1 · Your decision"); dec.querySelector("summary h2").textContent = "Checkpoint 1 · Your decision"; }
+  }
   if (state.lv && $("lv-" + state.lv)) $("lv-" + state.lv).checked = true;  // keep the level you picked
   wireMap($("record").querySelector(".graph")); toc();
   var hint = document.querySelector("#record .levelbar .muted"), timer = null;
@@ -657,7 +676,7 @@ function drawAct(d) {
     title = "Your paper draft"; h = '<div class="act-panel">' + last +
       '<label class="f">Ask Quill for changes</label><textarea id="reply" placeholder="For example: shorten the introduction, aim at a workshop paper, state the limitation about sample size"></textarea><div class="row"><button class="btn primary" id="revise">Revise the draft</button></div>' + (canResults ? resultsBox(false) : "") + '<div id="e"></div></div>';
   } else if (m.waiting === "checkpoint") {
-    title = d.resultsIn ? "Your call on the results" : "Your call";
+    title = d.resultsIn ? "Checkpoint 2 · Your call on the results" : "Checkpoint 1 · Your call";
     if (d.resultsIn) h = '<div class="act-panel">' + last +
       '<div class="row"><button class="btn green" id="approve">Next experiment</button>' + (d.paperDone ? "" : '<button class="btn primary" id="paperbtn">Write the paper</button>') + "</div>" +
       '<label class="f">Or send it back</label><div class="chips row"><button id="newdir">Ask for new directions</button><span class="muted">The results stay in the panel\'s context.</span></div>' +
@@ -687,9 +706,8 @@ function drawAct(d) {
   } else {
     h = '<div class="act-panel">' + last + replyBox("Send") + "</div>";
   }
-  box.innerHTML = state.embedded ? (title === "Your call" ? "" : "<h3>" + title + "</h3>") + h : sec("call", title, h);
+  box.innerHTML = state.embedded ? (/Your call$/.test(title) ? "" : "<h3>" + title + "</h3>") + h : sec("call", title, h);
   bindAct(d);
-  if (state.wasRunning) scrollTo(0, 0);  // what is new and your call are at the top
 }
 function resultsBox(open) {
   return '<details class="rbox"' + (open ? " open" : "") + '><summary>Bring results back</summary><label class="f">Notes on this run (optional)</label>' +
