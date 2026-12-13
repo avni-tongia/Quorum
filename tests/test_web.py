@@ -134,14 +134,31 @@ class WebApp(unittest.TestCase):
         for proc in self.webapp.WRITING.values():
             proc.wait(timeout=10)
 
-    def test_lexis_map_is_drawn_whichever_way_she_writes_the_headings(self):
+    def test_the_session_as_it_forms_is_drawn_like_the_finished_page(self):
+        from core import live, page
         graph = '{"ideas":[{"id":"I1","kind":"method","label":"Seeds","works":[1]},{"id":"I2","kind":"finding","label":"Collapse","works":[1]}]}'
         works = "1. A. Author (2024). Seeds | arXiv:2401.00001 | tried seeds | verified"
         for heading in ("{}: ", "**{}:** ", "  **{}**\n  ", "## {}\n"):
             text = "\n".join(heading.format(k) + v for k, v in (("LANDSCAPE", "Some work."), ("WORKS", works), ("MAP", graph)))
-            drawn = self.webapp.literature_map(text)
-            self.assertEqual((drawn.get("papers"), drawn.get("topics")), (1, 2), heading)
-        self.assertEqual(self.webapp.literature_map("MAP-Elites is a method. No map here."), {})
+            rec = live.record([{"k": "agent", "state": "done", "who": "lexi", "stage": "literature", "text": text}])
+            self.assertEqual((len(rec["literature"]["works"]), len(rec["knowledge_graph"]["ideas"])), (1, 2), heading)
+        done = lambda who, stage, text: {"k": "agent", "state": "done", "who": who, "stage": stage, "text": text}
+        rec = live.record([done("sage", "takes", "POSITION: Seed it.\nCONFIDENCE: medium\nREASONING: Because."),
+                           done("flint", "discussion", "Sage, no."),
+                           done("lexi", "checks", "**IDEA 1: Seeds**\nCLOSEST PRIOR WORK:\n- GLAN\n- Persona Hub\nVERDICT: partial overlap"),
+                           done("verity", "checks", "CONFIRMED:\nChecked against abstracts.\n- one\n- two\nFLAGGED: none"),
+                           done("tinker", "plan", '```json\n{"objective": "Compare", "study_type": "computational"}\n```'),
+                           done("sage", "takes", "POSITION: Again.")], {"question": "q"})
+        self.assertEqual([len(r["takes"]) for r in rec["rounds"]], [1, 1], "takes after a discussion open round 2")
+        self.assertEqual(rec["rounds"][0]["takes"][0]["confidence"], "medium")
+        self.assertEqual(rec["prior_art"][0]["closest_prior_work"], "GLAN; Persona Hub")
+        self.assertEqual(rec["fact_check"]["verified"], ["Checked against abstracts.", "one", "two"])
+        self.assertEqual(rec["benchmark_plan"]["objective"], "Compare")
+        html = page.session_fragment(rec, live=True)
+        for anchor in ('id="debate"', 'id="checks"', 'id="plan"', 'id="papers"'):
+            self.assertIn(anchor, html)
+        self.assertNotIn("No glossary yet", html)
+        self.assertNotIn("levelbar", html)
 
     def test_keeps_strangers_out(self):
         self.assertEqual(self.call("GET", "/api/home", cookie=False)[0], 401)
@@ -164,11 +181,12 @@ class WebApp(unittest.TestCase):
                          ["literature", "takes", "discussion", "checks", "plan"])
         self.assertTrue(any(e["k"] == "activity" and e["text"].startswith("searching") for e in v["events"]))
         self.assertIn("saved", kinds)
-        drawn = [e for e in v["events"] if e["k"] == "map"]
-        self.assertEqual(len(drawn), 1, "the literature map is drawn as soon as Lexi finishes")
-        self.assertEqual((drawn[0]["papers"], drawn[0]["topics"]), (2, 2))
-        self.assertIn('class="graph"', drawn[0]["html"])
-        self.assertIn("https://arxiv.org/abs/2501.00001", drawn[0]["html"])
+        from core import live, page
+        lexi = [e for e in v["events"] if e["k"] == "agent" and e["stage"] == "literature"]
+        drawn = page.session_fragment(live.record(lexi), live=True)  # what the page shows once Lexi is done
+        self.assertIn('class="graph"', drawn, "the literature map is drawn as soon as Lexi finishes")
+        self.assertIn("https://arxiv.org/abs/2501.00001", drawn)
+        self.assertEqual(self.call("GET", f"/api/live?run={rid}")[0], 200)
         self.assertEqual(v["meta"]["session"], "abc12345")
         said = " ".join(e["text"] for e in v["events"] if e["k"] == "agent" and e["state"] == "done")
         for log in ("Subagent hand-back", "agentId", "<usage>"):
@@ -216,7 +234,6 @@ class WebApp(unittest.TestCase):
         v = self.wait_for(rid, "part_done")
         self.assertEqual(v["meta"]["scope"], "literature")
         self.assertEqual([e["state"] for e in v["events"] if e["k"] == "agent" and e["state"] == "start"], ["start"], "only Lexi worked")
-        self.assertIn("map", [e["k"] for e in v["events"]])
         self.assertTrue(next(e for e in v["events"] if e["k"] == "you")["text"].startswith("/quorum:literature solo Which method?"))
         self.assertEqual(self.call("POST", "/api/stage", {"run": rid, "part": "nonsense"})[0], 400)
         self.assertEqual(self.call("POST", "/api/stage", {"run": rid, "part": "discuss"})[0], 200)

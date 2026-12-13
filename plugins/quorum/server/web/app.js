@@ -321,8 +321,8 @@ function newQuestion() {
 /* ---------------------------------------------------------------- run view */
 function stop() { if (state.timer) clearTimeout(state.timer); state.timer = null; }
 function openRun(id) {
-  stop(); state.run = id; state.events = []; state.next = 0; state.meta = null; state.sig = ""; state.open = {}; state.closed = {}; state.feedSig = ""; state.seen = 0; state.mapDone = false;
-  $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="mapbox"></div><div id="record"></div><div id="feed"></div><div id="act"></div>';
+  stop(); state.run = id; state.events = []; state.next = 0; state.meta = null; state.sig = ""; state.open = {}; state.closed = {}; state.feedSig = "";
+  $("main").innerHTML = '<div id="head"></div><ol class="track" id="stages" aria-label="Progress"></ol><div class="cast" id="cast"></div><div id="record"></div><div id="feed"></div><div id="act"></div>';
   state.recordSig = ""; state.record = false;
   $("main").onclick = function (e) {
     var t = e.target.closest("#stages [data-at]");
@@ -400,7 +400,6 @@ function drawRun() {
   });
   $("cast").innerHTML = cast.join("");
   loadRecord(m, running);
-  drawMap();
   drawFeed(d);
   var sig = [m.status, m.waiting, d.approved, d.resultsIn, d.paperDone, state.events.filter(function (e) { return e.k === "error"; }).length].join("|");
   if (sig !== state.sig) { state.sig = sig; drawAct(d); }
@@ -420,16 +419,17 @@ function drawTrack(d, shown, running) {
 }
 
 // Once a session is saved, its full sections (the same ones a saved session page has) are this page's report.
-function loadRecord(m, running) {
-  var sig = running || !m.session ? "" : m.project + "/" + m.session + "@" + m.updated;
+function loadRecord(m, running) {  // while the panel works, each part is drawn the moment it's in, exactly as the finished page draws it
+  var done = state.events.filter(function (e) { return (e.k === "agent" && e.state === "done") || e.k === "saved"; }).length;
+  var sig = running ? (done ? m.id + ":" + done : "") : m.session ? m.project + "/" + m.session + "@" + m.updated : "";
   if (!sig || sig === state.recordSig) return;
   state.recordSig = sig;
-  api("/api/session?project=" + encodeURIComponent(m.project) + "&session=" + encodeURIComponent(m.session)).then(function (v) {
-    if (state.recordSig !== sig) return;
-    state.record = true; state.feedSig = "";
-    $("mapbox").innerHTML = ""; showRecord(v, m.project, m.session);
+  api(running ? "/api/live?run=" + encodeURIComponent(m.id) : "/api/session?project=" + encodeURIComponent(m.project) + "&session=" + encodeURIComponent(m.session)).then(function (v) {
+    if (state.recordSig !== sig || !v.html) return;
+    var y = scrollY; state.record = true; state.feedSig = "";
+    showRecord(v, m.project, m.session); scrollTo(0, y);
     drawFeed(); drawRun();
-  }).catch(function () { state.record = false; });
+  }).catch(function () { state.recordSig = ""; });
 }
 var LEVEL_NAME = {newcomer: "New to the field", familiar: "Some background", expert: "Expert"};
 function showRecord(v, project, sid) {
@@ -462,17 +462,9 @@ function showRecord(v, project, sid) {
   [].forEach.call(document.querySelectorAll("#record .lvr"), function (r) {
     r.addEventListener("change", function () { state.lv = r.id.slice(3); check(state.lv); });
   });
+  [].forEach.call(document.querySelectorAll("#record details.sec"), function (d) { if (state.closed[d.id]) d.open = false; });  // what you closed stays closed
   var on = document.querySelector("#record .lvr:checked");
-  if (on) { state.lv = on.id.slice(3); check(state.lv); }
-}
-function drawMap() {
-  if (state.record) return;
-  var ev = state.events.filter(function (e) { return e.k === "map"; })[0];
-  state.hasMap = !!ev;
-  if (!ev || state.mapDone) return;
-  state.mapDone = true;
-  $("mapbox").innerHTML = sec("map", "Literature map", '<p class="muted">' + ev.papers + " papers in " + ev.topics + " topics. Circles with ▾ open their description and papers; papers are links.</p>" + ev.html);
-  wireMap($("mapbox").querySelector(".graph"));
+  if (on && v.levels) { state.lv = on.id.slice(3); check(state.lv); }
 }
 function wireMap(g) {
   if (!g) return;
@@ -513,67 +505,11 @@ function wireMap(g) {
   svg.addEventListener("click", function (e) { if (moved) { e.preventDefault(); return; } if (!e.target.closest(".n")) show(null); });
 }
 
-function sections(text) {
-  var parts = {}, key = "", re = /^\s*[#*_\s]*(POSITION|REASONING|CONFIDENCE|SOURCES|FROM YOUR NOTES|OPEN QUESTIONS|LANDSCAPE|WORKS|GAPS|CONFIRMED|FLAGGED|MAP|REPORTED NUMBERS)[*_\s]*(?::[*_\s]*|$)/;  // "MAP:", "**MAP:**" or a bare "**MAP**" heading line
-  String(text || "").split("\n").forEach(function (line) {
-    var m = line.match(re); if (m) { key = m[1]; parts[key] = line.slice(m[0].length); } else if (key) parts[key] += "\n" + line; else parts._ = (parts._ || "") + line + "\n";
-  });
-  return parts;
-}
 function clip(key, html) {
   if (html.length < 700) return html;  // short enough to show whole
   var open = state.open[key];
   return '<div class="' + (open ? "open" : "") + '"><div class="clip">' + html + '</div><button class="more" data-more="' + key + '">' + (open ? "Show less" : "Show more") + "</button></div>";
 }
-function planHtml(text) {
-  var j; try { j = JSON.parse(String(text).replace(/^```(?:json)?|```$/gm, "").trim()); } catch (e) { return md(text); }
-  var comp = !j.study_type || j.study_type === "computational";
-  var h = j.applicable === false ? "<p><b>No experiment applies.</b> " + esc(j.why_not || "") + "</p>" : "<p><b>" + esc(j.objective || "") + "</b></p>";
-  function table(items, cols) { return items && items.length ? "<table><tr>" + cols.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr>" + items.map(function (x) { return "<tr>" + cols.map(function (c) { return "<td>" + esc(x[c[0]] || "") + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>" : ""; }
-  var conds = j.conditions || [], more = conds.length > 5 ? '<p class="muted">+' + (conds.length - 5) + " more conditions on the session page</p>" : "";
-  h += "<h4>Conditions</h4>" + table(conds.slice(0, 5), [["name", "Name"], ["description", "What it is"]]) + more;
-  if (j.study_type) h = "<p class=\"muted\">Study type: " + esc(j.study_type) + "</p>" + h;
-  if (j.benchmarks && j.benchmarks.length) h += "<p><b>" + (comp ? "Benchmarks" : "Measures") + ":</b> " + j.benchmarks.map(function (b) { return esc(b.name) + (b.metric ? " (" + esc(b.metric) + ")" : ""); }).join(" · ") + "</p>";
-  if (j.design) h += "<h4>Design</h4><p>" + esc(j.design) + "</p>";
-  if (j.ethics_and_safety && j.ethics_and_safety.length) h += "<h4>Ethics and safety</h4><ul>" + j.ethics_and_safety.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
-  if (j.success_criteria && j.success_criteria.length) h += "<h4>If…</h4><ul>" + j.success_criteria.map(function (c) { return "<li><b>" + esc(c.outcome) + ":</b> " + esc(c.criterion) + "</li>"; }).join("") + "</ul>";
-  return h;
-}
-function verdictPill(v) {
-  var t = String(v || "").trim(), k = /^novel/i.test(t) ? "good" : /covered/i.test(t) ? "bad" : "wait";
-  return '<span class="pill ' + k + '">' + esc(t || "?") + "</span>";
-}
-function priorArtHtml(text) {
-  var items = [], cur = null, re = /^(IDEA|CLOSEST PRIOR WORK|LINK|ALREADY DOES|DIFFERENT|VERDICT)(?:\s*\d+)?\s*:\s*(.*)$/i, key = "";  // "IDEA:" or a numbered "IDEA 1:"
-  String(text || "").split("\n").forEach(function (line) {
-    var m = line.replace(/^[-*\s]+/, "").replace(/\*\*/g, "").match(re);
-    if (m) { key = m[1].toUpperCase(); if (key === "IDEA") { cur = {}; items.push(cur); } if (cur) cur[key] = m[2]; }
-    else if (cur && key && line.trim() && !/^-{3,}$/.test(line.trim())) cur[key] += "\n" + line.trim();  // a list under a label stays a list
-  });
-  if (!items.length) return md(text);
-  function work(x) {
-    var L = String(x.LINK || ""), ax = L.match(/arXiv:\s*(\d{4}\.\d{4,5})/i), dx = L.match(/\b(10\.\d{4,}\/[^\s)>\],;]+)/),
-      url = ax ? "https://arxiv.org/abs/" + ax[1] : dx ? "https://doi.org/" + dx[1] : (L.match(/https?:\/\/[^\s)>\]]+/) || [])[0], w = String(x["CLOSEST PRIOR WORK"] || "none found");
-    if (/\n/.test(w.trim())) return md(w);  // several works, as a list
-    return url ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(w) + "</a>" : inl(w);
-  }
-  return '<p class="muted">Lexi searched the literature for each direction the group proposed, to show what is new and what is already done.</p><div class="scroll"><table><tr><th>Direction</th><th>Closest prior work</th><th>Already does</th><th>What is different</th><th>Verdict</th></tr>' +
-    items.map(function (x) { return "<tr><td><b>" + esc(x.IDEA || "") + "</b></td><td>" + work(x) + "</td><td>" + md(x["ALREADY DOES"] || "") + "</td><td>" + md(x.DIFFERENT || "") + "</td><td>" + verdictPill(x.VERDICT) + "</td></tr>"; }).join("") + "</table></div>";
-}
-function factHtml(text) {
-  var s = sections(text);
-  function col(label, cls, body) { return '<div><span class="pill ' + cls + '">' + label + "</span>" + (body && body.trim() && !/^none\b/i.test(body.trim()) ? md(body) : '<p class="muted">Nothing.</p>') + "</div>"; }
-  if (!s.CONFIRMED && !s.FLAGGED) return md(text);
-  return '<div class="two">' + col("Confirmed", "good", s.CONFIRMED) + col("Flagged", "bad", s.FLAGGED) + "</div>";
-}
-function glanceHtml(d) {
-  var rows = d.order.filter(function (a) { return a.stage === "takes" && a.state === "done" && !a.failed && a.text; }).map(function (a) {
-    var s = sections(a.text), p = PEOPLE[a.who] || PEOPLE.orchestrator;
-    return '<tr><td><b style="color:' + p.c + '">' + p.n + "</b></td><td>" + inl(String(s.POSITION || s._ || "").trim().split("\n")[0]) + "</td><td>" + esc(String(s.CONFIDENCE || "").trim().split("\n")[0]) + "</td></tr>";
-  });
-  return rows.length ? '<article class="card"><b>Where they stand before the discussion</b><div class="scroll"><table><tr><th>Who</th><th>Position</th><th>Confidence</th></tr>' + rows.join("") + "</table></div></article>" : "";
-}
-
 function paperCard(e, i) {
   var names = {abstract: "Abstract", introduction: "Introduction", related_work: "Related work", method: "Method", experiments: "Experimental setup", results: "Results", discussion: "Discussion", limitations: "Limitations", conclusion: "Conclusion"};
   var order = ["abstract", "introduction", "related_work", "method", "experiments", "results", "discussion", "limitations", "conclusion"], sec = e.sections || {};
@@ -594,12 +530,12 @@ function drawFeed(d) {
   var sig = [state.next, state.meta.status, JSON.stringify(state.open)].join("|");
   if (sig === state.feedSig) return;  // nothing new: leave the page alone so it doesn't flicker
   state.feedSig = sig;
-  var secs = [], count = {}, n = 0, seen = state.seen || 0;
+  var secs = [], count = {};
   function add(kind, title, html) {  // consecutive pieces of one stage share a collapsible section
     var last = secs[secs.length - 1];
     if (!last || last.kind !== kind) {
       count[kind] = (count[kind] || 0) + 1;
-      last = {kind: kind, title: title + (count[kind] > 1 ? " (" + count[kind] + ")" : ""), key: kind + "-" + count[kind], html: kind === "discussion" ? glanceHtml(d) : ""};
+      last = {kind: kind, title: title + (count[kind] > 1 ? " (" + count[kind] + ")" : ""), key: kind + "-" + count[kind], html: ""};
       secs.push(last);
     }
     last.html += html;
@@ -609,28 +545,10 @@ function drawFeed(d) {
     if (e.k === "paper") { add("draft", "Paper draft", paperCard(e, i)); return; }
     if (e.k === "error") { secs.push({html: '<div class="err">' + esc(e.text) + "</div>"}); return; }
     if (e.k === "code") { add("files", "Experiment code", '<article class="card"><b>Experiment code saved</b><p class="muted">' + esc(e.folder) + "</p><p>" + (e.files || []).map(function (f) { return "<code>" + esc(f) + "</code>"; }).join(" ") + "</p>" + ((e.run || []).length ? "<p>Run: " + e.run.map(function (r) { return "<code>" + esc(r) + "</code>"; }).join(" then ") + "</p>" : "") + ((e.warnings || []).length ? '<p class="muted">' + e.warnings.map(esc).join("; ") + "</p>" : "") + "</article>"); return; }
-    if (e.k !== "agent" || e.state !== "done" || state.record) return;
-    var a = d.agents[e.id], p = PEOPLE[a.who] || PEOPLE.orchestrator, s = sections(a.text), key = "a" + e.id, fresh = i >= seen, title = STAGE_NAME[a.stage] || a.stage;
-    if (a.failed) { secs.push({html: '<div class="err">' + p.n + " could not finish: " + esc(String(a.text).slice(0, 300)) + "</div>"}); return; }
-    if (!String(a.text || "").trim() || a.stage === "levels" || a.stage === "paper") return;  // for a paper, the saved draft is what to read
-    if (a.stage === "literature" && state.hasMap) return;  // the map above is the review
-    var html;
-    if (a.stage === "takes") {
-      html = card(a.who, key, p.r + " · individual take", '<p style="font-size:16px;font-weight:600">' + inl(s.POSITION || s._ || a.text) + "</p>" + (s.CONFIDENCE ? '<span class="pill">' + esc(s.CONFIDENCE.trim()) + " confidence</span>" : "") + (s.REASONING ? clip(key, md(s.REASONING)) : ""), fresh);
-    } else if (a.stage === "discussion") {
-      n++; html = '<div class="msg ' + (n % 2 ? "" : "r") + '" style="--c:' + p.c + '">' + face(a.who) + '<div class="bubble' + (fresh ? " fresh" : "") + '"><span class="name">' + p.n + "</span>" + md(a.text) + "</div></div>";
-    } else if (a.stage === "literature") {
-      html = card(a.who, key, "Literature review", md(s.LANDSCAPE || a.text) + (s.GAPS ? "<h4>Gaps</h4>" + clip(key, md(s.GAPS)) : "") + (s.WORKS ? '<p class="muted">' + s.WORKS.split("\n").filter(function (x) { return x.trim(); }).length + " papers listed</p>" : ""), fresh);
-    } else if (a.stage === "checks") {
-      html = a.who === "lexi" ? card(a.who, key, "Prior art · literature on the directions proposed", priorArtHtml(a.text), fresh) : card(a.who, key, "Fact-check", factHtml(a.text), fresh);
-    } else if (a.stage === "plan") {
-      html = card(a.who, key, "Experiment plan", clip(key, planHtml(a.text)), fresh);
-    } else {
-      html = card(a.who, key, STAGE_NAME[a.stage] || "Result", clip(key, md(a.text)), fresh);
-    }
-    add(a.stage, title, html);
+    if (e.k !== "agent" || e.state !== "done" || !d.agents[e.id].failed) return;  // what agents write is in the sections above
+    var a = d.agents[e.id];
+    secs.push({html: '<div class="err">' + (PEOPLE[a.who] || PEOPLE.orchestrator).n + " could not finish: " + esc(String(a.text).slice(0, 300)) + "</div>"});
   });
-  state.seen = state.next;
   $("feed").innerHTML = secs.map(function (x) { return x.kind ? sec(x.key, x.title, x.html) : x.html; }).join("");
 }
 

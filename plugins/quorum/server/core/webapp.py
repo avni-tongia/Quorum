@@ -22,7 +22,7 @@ from pathlib import Path
 
 import base64
 
-from . import avatars, levels, mapview, page, sources, store
+from . import avatars, levels, live, page, sources, store
 from . import paper as paper_core
 
 ROOT = Path(__file__).resolve().parents[2]          # the plugin folder
@@ -70,33 +70,6 @@ def report_text(text: str) -> str:
         text = text[framed.end():]
     text = FOOTER.sub("", text)
     return re.sub(r"(?m)^  ", "", text) if framed else text  # the report itself arrives indented
-
-
-def literature_map(text: str) -> dict:
-    """Lexi's review -> the drawn map. Her WORKS lines and her MAP (a JSON object) become the same
-    graph the session page draws. Returns {} when the MAP isn't usable, so the page just skips it."""
-    parts, key = {}, ""
-    for line in str(text).split("\n"):
-        m = re.match(r"^\s*[#*_\s]*(LANDSCAPE|WORKS|GAPS|MAP|REPORTED NUMBERS)[*_\s]*(?::[*_\s]*(.*)|$)", line)  # "MAP:", "**MAP:**" or a bare "**MAP**"
-        if m:
-            key = m.group(1)
-            parts[key] = m.group(2) or ""
-        elif key:
-            parts[key] += "\n" + line
-    raw = parts.get("MAP", "")
-    try:
-        graph = json.loads(raw[raw.index("{"):raw.rindex("}") + 1])
-    except ValueError:
-        return {}
-    works = []
-    for line in parts.get("WORKS", "").split("\n"):
-        cells = [c.strip() for c in line.strip().lstrip("-*0123456789. ").split("|")]
-        if len(cells) >= 2 and cells[0]:
-            works.append({"citation": cells[0], "link": cells[1], "what_it_did": cells[2] if len(cells) > 2 else "",
-                          "verified": len(cells) > 3 and cells[3].lower().startswith("verified")})
-    record = {"literature": {"works": works}, "knowledge_graph": graph}
-    html = mapview.build(record, lambda h: ("", ""))
-    return {"html": html, "papers": len(works), "topics": len(record["knowledge_graph"].get("ideas") or [])} if html else {}
 
 
 class Translator:
@@ -184,13 +157,6 @@ class Translator:
             text = report_text(text)
             done = [{"k": "agent", "state": "done", "id": ident, "who": a["who"], "task": a["task"], "stage": a["stage"],
                      "text": text, "failed": bool(b.get("is_error"))}]
-            if a["stage"] == "literature" and not b.get("is_error"):
-                try:
-                    drawn = literature_map(text)
-                except Exception:  # a bad map must never stop the run
-                    drawn = {}
-                if drawn:
-                    done.append({"k": "map", **drawn})
             return done
         name = _short(self.tools.get(ident, ""))
         try:
@@ -593,6 +559,22 @@ class App:
         kind = {"pdf": "application/pdf", "html": "text/plain; charset=utf-8", "text": "text/plain; charset=utf-8"}[sources.KINDS.get(path.suffix, "text")]
         return path.read_bytes(), kind
 
+    def live(self, rid: str) -> dict:
+        """The session as it forms, drawn exactly as the finished page draws it: the saved session so far,
+        plus the reports in since your last reply (once the Orchestrator saves, the saved session alone)."""
+        run = self.run(rid)
+        events = list(run.events)
+        since = max((i for i, e in enumerate(events) if e.get("k") == "you"), default=-1) + 1
+        project, sid = run.meta.get("project", ""), run.meta.get("session", "")
+        try:
+            base = store.load_session(project, sid) if sid else {}
+        except ValueError:
+            base = {}
+        if any(e.get("k") == "saved" for e in events[since:]):
+            events = []
+        record = live.record(events[since:], base)
+        return {"html": page.session_fragment(record, live=True) if record else ""}
+
     def run(self, rid: str) -> Run:
         if not RUN_ID.match(rid or "") or rid not in self.runs:
             raise ValueError("No such run.")
@@ -722,6 +704,8 @@ def handler(app: App, port_of):
                     project, sid = str((query.get("project") or [""])[0]), str((query.get("session") or [""])[0])
                     record = store.load_session(project, sid)
                     return self._json(200, {"html": page.session_fragment(record), "levels": level_state(project, sid, record), "question": record.get("question", ""), "status": record.get("status", "")})
+                if url.path == "/api/live":
+                    return self._json(200, app.live(str((query.get("run") or [""])[0])))
                 if url.path == "/map.css":
                     return self._send(200, page.MAP_CSS.encode(), "text/css")
                 if url.path == "/avatars.svg":

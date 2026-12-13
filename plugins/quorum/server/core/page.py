@@ -558,12 +558,15 @@ def _sections(record: dict):
     return sections, stops, glossary
 
 
-def session_fragment(record: dict) -> str:
-    """The full sections, for the browser app to show on its own page (styled by scoped_css)."""
+def session_fragment(record: dict, live: bool = False) -> str:
+    """The full sections, for the browser app to show on its own page (styled by scoped_css).
+    live: the session is still forming, so no level bar and no "no glossary yet"."""
     sections, _, glossary = _sections(record)
+    if live:
+        sections = [s for s in sections if s[0] != "glossary" or glossary]
     body = "".join(f'<details class="sec" id="{a}" data-t="{escape(t)}" open><summary><h2>{t}</h2></summary>{h}</details>' for a, t, h in sections)
     body = mark_terms(body, glossary).replace('<use href="#av-', '<use href="/avatars.svg#av-')  # the app loads the drawings as a file
-    return f'{_switches(record)}<div class="sv">{_level_bar(record)}{body}</div>'
+    return f'{_switches(record)}<div class="sv">{"" if live else _level_bar(record)}{body}</div>'
 
 
 def scoped_css() -> str:
