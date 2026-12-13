@@ -112,6 +112,21 @@ class WebApp(unittest.TestCase):
             self.assertEqual([x["id"] for x in listed["sources"]], ["s2"])
             self.assertEqual(self.call("GET", "/src/lab/s9")[0], 400)
 
+    def test_a_saved_session_shows_its_full_sections_on_the_app_page(self):
+        self.store.create_project("one", "d")
+        sid = self.store.save_session("one", {"question": "Does it hold?", "recommendation": {"summary": "Try the small version first."},
+                                              "rounds": [{"n": 1, "takes": [{"persona": "Sage", "position": "Yes"}]}]})["id"]
+        status, v, _ = self.call("GET", f"/api/session?project=one&session={sid}")
+        self.assertEqual((status, v["question"]), (200, "Does it hold?"))
+        self.assertIn('id="answer"', v["html"])
+        self.assertIn('id="debate"', v["html"])
+        self.assertIn('class="sv"', v["html"])
+        self.assertNotIn('href="#av-', v["html"], "faces come from the app's drawing file")
+        status, css, r = self.call("GET", "/session.css")
+        self.assertEqual((status, r.getheader("Content-Type")), (200, "text/css"))
+        self.assertNotIn("\nbody{", css.decode(), "the session styles never restyle the app around them")
+        self.assertEqual(self.call("GET", "/api/session?project=one&session=../x")[0], 400)
+
     def test_keeps_strangers_out(self):
         self.assertEqual(self.call("GET", "/api/home", cookie=False)[0], 401)
         status, _, r = self.call("GET", f"/?t={self.app.token}", cookie=False)

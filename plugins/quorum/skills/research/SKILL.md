@@ -3,7 +3,7 @@ name: research
 description: Run a Quorum research session — a panel of Claude persona subagents maps prior work, takes independent positions, debates, and brings back a recommendation with a benchmark plan for the human to approve. Also continues a saved session.
 argument-hint: <project> [type:computational|lab|human|field] <question>   |   <project> continue <session-id>
 disable-model-invocation: true
-allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__save_protocol mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__record_decision mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__set_reading_level mcp__plugin_quorum_research__get_level_texts mcp__plugin_quorum_research__save_level_texts mcp__plugin_quorum_research__get_experiment_spec mcp__plugin_quorum_research__save_experiment_code mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source
+allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__save_protocol mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__record_decision mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__set_reading_level mcp__plugin_quorum_research__get_level_texts mcp__plugin_quorum_research__save_level_texts mcp__plugin_quorum_research__get_experiment_spec mcp__plugin_quorum_research__save_experiment_code mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source mcp__plugin_quorum_research__get_paper_inputs mcp__plugin_quorum_research__save_paper
 ---
 
 # Quorum research session
@@ -30,6 +30,7 @@ Arguments: `$ARGUMENTS`
 - **Independent first.** In individual takes, no persona sees another's take.
 - **Judge on merit.** The goal is the best solution, not a new one: an existing or listed approach may be best. Never drop an approach for being familiar or favour one for being novel. A prior-art verdict of "largely covered" is not a reason to drop something that works.
 - **Plain language at the checkpoint.** Explain any technical term the first time you use it.
+- **Work quietly.** Post only each persona's output and the checkpoint. Never post messages about saving, checking, fixing the record, the map, the glossary or the page.
 - Every subagent prompt must be self-contained (subagents do not see this conversation). Include the question, the project's description and brief, the key points of the human's notes, and what came before.
 
 ## The reading level
@@ -145,21 +146,17 @@ If the result lists `plan_problems`, parts of the plan would be lost on approval
 
 If it lists `graph_problems`, fix the map. For the `undefined_terms`, add glossary entries for those that are really terms. If it lists `evidence_problems`, fix them: a number marked `absent` is corrected from the paper or removed, never kept. Send only the changed fields back with `annotate_session`, once.
 
-Then write the easier versions for the page's level bar: spawn `quorum:explainer` twice **in parallel**, once with level `newcomer` and once with `familiar`, giving each the project and session id. It only rewrites what is new since the last time.
+Don't write the easier versions now, so the human gets the checkpoint sooner: the browser app writes them in the background afterwards, and in a Claude session `/quorum:level` writes them.
 
 Then call `show_page` for the session: it opens the full session as a readable page in the human's browser.
 
-Then post the checkpoint. It is read by a person, so lead with the answer and put comparisons in tables, not paragraphs. Keep every cell to one short phrase; keep prose to one or two sentences at a time.
+Then post the checkpoint. **Keep it brief, about 15 lines.** Every full section is on the session page, so link to it instead of repeating it. Use exactly these links: `[Literature and prior art](#papers)`, `[Hypotheses](#hypotheses)`, `[Debate](#debate)`, `[Plan](#plan)`, `[Fact check](#checks)`. No tables.
 
-1. **Answer in one line**: the recommendation in a single bold sentence, then one sentence on why.
-2. **Where the panel stands**: a table `Persona | Position | Main reason | Confidence`, one row each for Sage, Flint and Tinker, then two or three bullets on where they disagreed.
-3. **How it compares to prior work**: a table `Closest prior work | What it already does | What is new here | Verdict`, from Lexi's prior-art check. Verdict is novel, partial overlap or largely covered; say plainly if it is largely covered.
-4. **Gaps and hypotheses**: a table `Gap | Hypothesis | Accept if | Reject if`. The connected map is on the session page.
-5. **Bar to clear**: a table `Benchmark | Others reported (checked?) | Worth pursuing | Proposed publishable bar`, using only the values `save_session` returned.
-6. **Plan** (proposals to confirm, at most 12 lines): the study type (with Tinker's reason in a few words if the human wasn't sure) and the objective in one sentence; a table `Condition | What it is` with only the main conditions, at most 5, then "+N more on the session page"; then one line each for **Measures**, **Decision** (continue / change direction / stop), **First pass**, and **You set before running**. For a lab, human or field study, one more line each for the design and the approvals needed. Everything else is on the session page.
-7. **Caveats**: short bullets: unverified citations (the save_session count), claims the Fact-Checker flagged, and that every persona is a Claude model, so the views are less independent than separate researchers'.
-8. **Session id**, and the session page's path (say whether it opened).
-9. Finish with exactly:
+1. **Answer:** the recommendation in one bold sentence, then one sentence on why.
+2. **Plan:** the study type (and, if the human wasn't sure, Tinker's reason in a few words) and the objective in one line; the main conditions in one line, names only, at most 5, then "+N more"; one line for the decision rule (continue / change direction / stop); one line for what the human sets before running. For a lab, human or field study, one more line for the approvals it needs. End with the `[Plan](#plan)` link.
+3. **Why:** at most three one-line bullets: where the panel agreed and disagreed (`[Debate](#debate)`); how new it is against prior work (`[Literature and prior art](#papers)`); the bar it has to clear (`[Plan](#plan)`).
+4. **Caveats:** at most two one-line bullets: the unverified-citation count from `save_session`, and the most important claim the Fact-Checker flagged (`[Fact check](#checks)`).
+5. Finish with exactly:
 
 > **Your call.** Reply `approve`, or `approve Sage` (or another persona) to adopt one persona's view instead. Or write what to change and the group will redo the round with your guidance — start with `@Flint @Tinker` to have only those personas redo their takes.
 
@@ -172,7 +169,9 @@ Then post the checkpoint. It is read by a person, so lead with the answer and pu
   2. Call `show_page`. Post one line and nothing more about the approval: `✅ Approved. Decision <n> is recorded.` Don't restate the decision, a snapshot or the citations: they are on the session page.
   3. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop.
 - **`approve <persona>`:** the same, but the `outcome` is that persona's own position, with `basis: "persona"` and its name. First re-run step 7 for that position, because the plan must match what was approved.
-- **`accept H1`, `reject H2 because …`, `H3 is inconclusive`:** call `set_hypothesis` with their reason in their words, then `show_page`. This settles a hypothesis, not the decision. Only the human does this; never infer it from results or from the panel.
+- **`accept H1`, `reject H2 because …`, `H3 is inconclusive`:** only once results have come back for this session. Before that, say that hypotheses are settled against the results, and nothing else. Then call `set_hypothesis` with their reason in their words, then `show_page`. This settles a hypothesis, not the decision. Only the human does this; never infer it from results or from the panel.
+- **`next`** (after results): the same as `approve`: the recommended next experiment becomes the new decision.
+- **`paper`** (after results): follow `${CLAUDE_PLUGIN_ROOT}/skills/paper/SKILL.md` for this session.
 - **Anything else is guidance.** Append round n+1 with `guidance` set to their words, verbatim.
   - Redo step 3, for the `@`-named personas only if any were named, otherwise all three. Each persona gets its previous take, the previous discussion and the guidance.
   - Then redo steps 4–8 and stop at the checkpoint again.

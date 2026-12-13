@@ -30,7 +30,7 @@ WEB = Path(__file__).resolve().parents[1] / "web"
 ALLOWED = "Agent,Read,WebSearch,WebFetch,mcp__plugin_quorum_research"
 WHO = {"literature-reviewer": "lexi", "domain-expert": "sage", "critic": "flint", "experiment-designer": "tinker",
        "fact-checker": "verity", "explainer": "explainer", "paper-writer": "quill"}
-TASKS = (("LITERATURE REVIEW", "literature"), ("INDIVIDUAL TAKE", "takes"), ("OPENING THE DISCUSSION", "discussion"),
+TASKS = (("RESULTS REVIEW", "review"), ("LITERATURE REVIEW", "literature"), ("INDIVIDUAL TAKE", "takes"), ("OPENING THE DISCUSSION", "discussion"),
          ("DISCUSSION TURN", "discussion"), ("PRIOR-ART CHECK", "checks"), ("BENCHMARK PLAN", "plan"),
          ("EXPERIMENT CODE", "code"), ("STUDY PROTOCOL", "code"), ("PAPER DRAFT", "paper"))
 PARTS = ("literature", "discuss", "checks", "benchmark")  # parts of a session that can be run on their own
@@ -327,6 +327,9 @@ class Run:
         if self.meta["status"] == "running":
             raise ValueError("This session is still working.")
         self._add({"k": "you", "text": prompt})
+        levels = getattr(self, "levels", None)
+        if levels and levels.poll() is None:  # your reply comes first: the easier versions catch up next time
+            levels.terminate()
         self.meta.update(status="running", waiting="", updated=time.time())
         self._save_meta()
         threading.Thread(target=self._work, args=(prompt, binary, data_root), daemon=True).start()
@@ -375,6 +378,14 @@ class Run:
         self.meta.update(status="error" if failed else "waiting", updated=time.time(),
                          waiting="" if failed else waiting_kind(self.tr.last_text, self.tr.saved_code, self.tr.pending, self.tr.saved_paper, self.meta.get("scope", "all")))
         self._save_meta()
+        if self.meta["waiting"] == "checkpoint" and self.meta.get("session"):  # the easier versions, after you have the checkpoint
+            project, sid = self.meta["project"], self.meta["session"]
+            level = store.load_project(project).get("reading_level") or "familiar"
+            try:
+                self.levels = subprocess.Popen([binary, "-p", f"/quorum:level {project} {level} {sid}", "--plugin-dir", str(ROOT), "--allowedTools", ALLOWED],
+                                               cwd=str(data_root), env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            except OSError:
+                pass
 
     def cancel(self):
         if self.proc and self.proc.poll() is None:
@@ -671,6 +682,12 @@ def handler(app: App, port_of):
                     return self._send(200, (WEB / "app.html").read_bytes())
                 if url.path in ("/app.js", "/app.css", "/answer.css"):
                     return self._send(200, (WEB / url.path[1:]).read_bytes(), "text/javascript" if url.path.endswith("js") else "text/css")
+                if url.path == "/session.css":
+                    return self._send(200, page.scoped_css().encode(), "text/css")
+                if url.path == "/api/session":
+                    project, sid = str((query.get("project") or [""])[0]), str((query.get("session") or [""])[0])
+                    record = store.load_session(project, sid)
+                    return self._json(200, {"html": page.session_fragment(record), "question": record.get("question", ""), "status": record.get("status", "")})
                 if url.path == "/map.css":
                     return self._send(200, page.MAP_CSS.encode(), "text/css")
                 if url.path == "/avatars.svg":

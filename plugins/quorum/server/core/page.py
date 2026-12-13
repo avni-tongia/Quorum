@@ -391,8 +391,8 @@ def hypotheses_cards(record: dict) -> str:
         out.append(f'<div class="card"><b>{escape(h["id"])}</b> {pill}{fixed}<div class="position" style="margin-top:8px">{_voiced(record, key + ".statement", h["statement"], inline)}</div>'
                    f'<div class="two" style="margin-top:10px"><div><span class="pill good">Accept if</span>{_voiced(record, key + ".accept_if", h["accept_if"], prose)}</div>'
                    f'<div><span class="pill bad">Reject if</span>{_voiced(record, key + ".reject_if", h["reject_if"], prose)}</div></div>{compare}{reading}{reason}</div>')
-    if out:
-        out.append('<p class="muted">To settle one, tell the Claude session, for example <code>accept H1</code> or <code>reject H2 because …</code></p>')
+    if out and any(d.get("results") for d in record.get("decisions", [])):  # settled against results, never before
+        out.append('<p class="muted">To settle one, reply for example <code>accept H1</code> or <code>reject H2 because …</code></p>')
     return "".join(out)
 
 
@@ -441,11 +441,13 @@ def mark_terms(html: str, entries: list) -> str:
     return "".join(out)
 
 
-def session_html(record: dict, run: str = "") -> str:
-    """`run` is the browser app's run behind this session: the page it serves then has the answer box on it.
-    A saved file can't take an answer, so it says what to type in Claude instead."""
+def _switches(record: dict) -> str:
     level = record.get("reading_level") if record.get("reading_level") in levels.LEVELS else "expert"
-    switches = "".join(f'<input type="radio" class="lvr" name="lv" id="lv-{x}"{" checked" if x == level else ""}>' for x in levels.LEVELS)
+    return "".join(f'<input type="radio" class="lvr" name="lv" id="lv-{x}"{" checked" if x == level else ""}>' for x in levels.LEVELS)
+
+
+def _sections(record: dict):
+    """Every full section of a session: [(anchor, title, html)], the debate's stops, and the glossary."""
     rec = record.get("recommendation") or {}
     lit = record.get("literature") or {}
     plan = record.get("benchmark_plan") or {}
@@ -489,7 +491,7 @@ def session_html(record: dict, run: str = "") -> str:
 
     bars = chartview.build(record)
     designer = _by("Tinker", "Designed by Tinker")
-    plan_name = "Benchmark plan" if benchmark.is_computational(plan) else f"Study plan · {plan.get('study_type')}"
+    plan_name = "Experiment plan" if benchmark.is_computational(plan) else f"Study plan · {plan.get('study_type')}"
     if bars and not plan:
         sections.append(("plan", plan_name, designer + bars))
     if plan:
@@ -553,6 +555,38 @@ def session_html(record: dict, run: str = "") -> str:
     elif sections:
         sections.append(("glossary", "Glossary", f'<div class="card muted">No glossary yet. In Claude, run <code>/quorum:map '
                          f'{escape(str(record.get("project", "")))} {escape(str(record.get("id", "")))}</code>.</div>'))
+    return sections, stops, glossary
+
+
+def session_fragment(record: dict) -> str:
+    """The full sections, for the browser app to show on its own page (styled by scoped_css)."""
+    sections, _, glossary = _sections(record)
+    body = "".join(f'<details class="sec" id="{a}" data-t="{escape(t)}" open><summary><h2>{t}</h2></summary>{h}</details>' for a, t, h in sections)
+    body = mark_terms(body, glossary).replace('<use href="#av-', '<use href="/avatars.svg#av-')  # the app loads the drawings as a file
+    return f'{_switches(record)}<div class="sv">{_level_bar(record)}{body}</div>'
+
+
+def scoped_css() -> str:
+    """The session page's styles, limited to the app's .sv box. Page-level rules are left out."""
+    css = re.sub(r"@media[^{]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}", "", _CSS_A + _CSS_B)
+    out = []
+    for sel, rules in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
+        keep = []
+        for one in sel.split(","):
+            one = one.strip()
+            if not one or re.match(r"^(\*|html|body|nav|\.shell|main|header|footer|h1|\.cast|\.member|\.av\.big)\b", one):
+                continue
+            keep.append(one.replace("~.shell", "~.sv") if one.startswith("#lv-") else one if one.startswith(".lvr") else ".sv " + one)
+        if keep:
+            out.append(",".join(keep) + "{" + rules + "}")
+    return "\n".join(out)
+
+
+def session_html(record: dict, run: str = "") -> str:
+    """`run` is the browser app's run behind this session: the page it serves then has the answer box on it.
+    A saved file can't take an answer, so it says what to type in Claude instead."""
+    switches = _switches(record)
+    sections, stops, glossary = _sections(record)
     nav = ""
     for anchor, title, _ in sections:
         nav += f'<li><a href="#{anchor}"><i></i>{title}</a></li>'
