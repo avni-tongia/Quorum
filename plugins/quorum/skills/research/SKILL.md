@@ -156,7 +156,7 @@ Then post the checkpoint. It is read by a person, so lead with the answer and pu
 3. **How it compares to prior work**: a table `Closest prior work | What it already does | What is new here | Verdict`, from Lexi's prior-art check. Verdict is novel, partial overlap or largely covered; say plainly if it is largely covered.
 4. **Gaps and hypotheses**: a table `Gap | Hypothesis | Accept if | Reject if`. The connected map is on the session page.
 5. **Bar to clear**: a table `Benchmark | Others reported (checked?) | Worth pursuing | Proposed publishable bar`, using only the values `save_session` returned.
-6. **Plan**: the study type (and Tinker's reason, if the human wasn't sure), the objective in one sentence, then a table `Condition | What it is`, then the measures and the decision criteria as short bullets, marked as proposals to confirm. For a lab, human or field study, also the design and every approval it needs.
+6. **Plan** (proposals to confirm, at most 12 lines): the study type (with Tinker's reason in a few words if the human wasn't sure) and the objective in one sentence; a table `Condition | What it is` with only the main conditions, at most 5, then "+N more on the session page"; then one line each for **Measures**, **Decision** (continue / change direction / stop), **First pass**, and **You set before running**. For a lab, human or field study, one more line each for the design and the approvals needed. Everything else is on the session page.
 7. **Caveats**: short bullets: unverified citations (the save_session count), claims the Fact-Checker flagged, and that every persona is a Claude model, so the views are less independent than separate researchers'.
 8. **Session id**, and the session page's path (say whether it opened).
 9. Finish with exactly:
@@ -169,8 +169,8 @@ Then post the checkpoint. It is read by a person, so lead with the answer and pu
 
 - **`approve`** (or yes / ok / looks good):
   1. Call `record_decision` with `outcome` set to the recommendation summary. Pass the `benchmark_plan` exactly as the human saw it, plus a 2–4 sentence `brief_update`.
-  2. If the plan is applicable and computational, spawn Tinker with the **EXPERIMENT PROMPT** task. Give it the decision, the plan, the verified works, the flagged claims and the full notes. Call `save_experiment_prompt` with its text; the server appends the exact results contract. Show the saved path and the full prompt.
-  3. Call `snapshot` for the session and show it, then `show_page`.
+  2. If the plan is applicable and computational, spawn Tinker with the **EXPERIMENT PROMPT** task. Give it the decision, the plan, the verified works, the flagged claims and the full notes. Call `save_experiment_prompt` with its text; the server appends the exact results contract. Don't show the prompt.
+  3. Call `show_page`. Post one line and nothing more about the approval: `✅ Approved. Decision <n> is recorded; Tinker's experiment brief is saved to <path>.` Don't restate the decision, the brief, a snapshot or the citations: they are on the session page.
   4. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop.
 - **`approve <persona>`:** the same, but the `outcome` is that persona's own position, with `basis: "persona"` and its name. First re-run step 7 for that position, because the plan must match what was approved.
 - **`accept H1`, `reject H2 because …`, `H3 is inconclusive`:** call `set_hypothesis` with their reason in their words, then `show_page`. This settles a hypothesis, not the decision. Only the human does this; never infer it from results or from the panel.
@@ -181,12 +181,12 @@ Then post the checkpoint. It is read by a person, so lead with the answer and pu
 
 ## Code the experiment (after approval)
 
-Tinker codes the approved experiment, but only once the human has said how and where they'll run it. Ask, in Tinker's name and at the reading level, then **stop and wait**:
+Tinker codes the approved experiment, but only once the human has said how and where they'll run it. Ask exactly these three questions, in Tinker's name and at the reading level, and add nothing (no extra sub-questions; Tinker asks anything else later as `# CHECK:` items). Then **stop and wait**:
 
 > 🧑‍🔧 **Tinker:** Before I write the code:
-> 1. **Format:** Python script, or Jupyter notebook (`.ipynb`)? If you use a cluster with a job scheduler, say which and I'll add a job file.
-> 2. **Compute:** where will it run (laptop, Colab, cloud, cluster), which GPU and how much memory, how many, and how many hours can you spend?
-> 3. **Already set up:** any model weights, libraries or datasets I should use, and anything I must not download?
+> 1. **Format:** Python script or Jupyter notebook?
+> 2. **Compute:** where it runs, which GPUs and memory, and how many hours?
+> 3. **Already set up:** models, libraries or datasets to use, and anything not to download?
 
 When they answer, never fill gaps with guesses: if format or compute is missing, ask once for just that. Then spawn `quorum:experiment-designer` with the **EXPERIMENT CODE** task, the project, the session id and their answers verbatim. Tinker saves the files itself; don't retype the code. Post Tinker's summary. Then say: run the smoke test first, and bring back `results/results.json` with `/quorum:results <project> <session-id> <path>`.
 
@@ -194,13 +194,13 @@ When they answer, never fill gaps with guesses: if format or compute is missing,
 
 ## Write the protocol (after approval, lab, human and field studies)
 
-Ask, in Tinker's name and at the reading level, then **stop and wait**:
+Ask exactly these four questions, in Tinker's name and at the reading level, and add nothing. Then **stop and wait**:
 
 > 🧑‍🔧 **Tinker:** Before I write the protocol:
-> 1. **Setting:** where will this run (lab, clinic, online, field site), and what equipment, materials or instruments do you have?
-> 2. **People and time:** who can run it, how many participants, samples or sites you can reach, and over how long?
-> 3. **Approvals:** which of the approvals in the plan you already have or have applied for.
-> 4. **Analysis:** should I add an analysis script (R or Python), or will you work from the results Quorum computes from your data sheet?
+> 1. **Setting:** where it runs, and what equipment or materials you have?
+> 2. **People and time:** who runs it, how many participants, samples or sites, and over how long?
+> 3. **Approvals:** which of the plan's approvals you have or have applied for?
+> 4. **Analysis:** an R or Python script, or the results Quorum computes from your sheet?
 
 When they answer, spawn `quorum:experiment-designer` with the **STUDY PROTOCOL** task, the project, the session id and their answers verbatim. Post Tinker's summary. Then say: get the approvals first, record every observation in `data_sheet.csv` (names unchanged, one row each, never pre-averaged), and bring the filled sheet back with `/quorum:results <project> <session-id> <path to data_sheet.csv>`. Quorum computes the means, intervals and comparisons from it by code.
 

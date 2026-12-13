@@ -354,7 +354,7 @@ function drawRun() {
   var chips = shown.map(function (s) { return '<div class="stage ' + stageState(d, s[0]) + '">' + s[1] + "</div>"; });
   ["approval", "code", "paper"].forEach(function (k) { if (d.stageSeen[k] != null) chips.push('<div class="stage ' + (d.order.some(function (a) { return a.stage === k && a.state === "start"; }) ? "on" : "done") + '">' + STAGE_NAME[k] + "</div>"); });
   $("stages").innerHTML = chips.join("");
-  var cast = (scope === "all" ? ["lexi", "sage", "flint", "tinker", "verity"] : ["lexi", "sage", "flint", "tinker", "verity"].filter(function (w) { return d.order.some(function (a) { return a.who === w; }); })).concat(d.order.some(function (a) { return a.who === "quill"; }) ? ["quill"] : [], ["orchestrator"]).map(function (w) {
+  var cast = (scope === "all" ? ["lexi", "sage", "flint", "tinker", "verity"] : ["lexi", "sage", "flint", "tinker", "verity"].filter(function (w) { return d.order.some(function (a) { return a.who === w; }); })).concat(["quill", "orchestrator"]).map(function (w) {
     var mine = d.order.filter(function (a) { return a.who === w; }), working = mine.some(function (a) { return a.state === "start"; }), done = mine.length && !working;
     if (w === "orchestrator") { working = running && !d.order.some(function (a) { return a.state === "start"; }); done = !running; }
     var p = PEOPLE[w];
@@ -432,9 +432,10 @@ function planHtml(text) {
   var comp = !j.study_type || j.study_type === "computational";
   var h = j.applicable === false ? "<p><b>No experiment applies.</b> " + esc(j.why_not || "") + "</p>" : "<p><b>" + esc(j.objective || "") + "</b></p>";
   function table(items, cols) { return items && items.length ? "<table><tr>" + cols.map(function (c) { return "<th>" + c[1] + "</th>"; }).join("") + "</tr>" + items.map(function (x) { return "<tr>" + cols.map(function (c) { return "<td>" + esc(x[c[0]] || "") + "</td>"; }).join("") + "</tr>"; }).join("") + "</table>" : ""; }
-  h += "<h4>Conditions</h4>" + table(j.conditions, [["name", "Name"], ["role", "Role"], ["description", "What it is"]]);
+  var conds = j.conditions || [], more = conds.length > 5 ? '<p class="muted">+' + (conds.length - 5) + " more conditions on the session page</p>" : "";
+  h += "<h4>Conditions</h4>" + table(conds.slice(0, 5), [["name", "Name"], ["description", "What it is"]]) + more;
   if (j.study_type) h = "<p class=\"muted\">Study type: " + esc(j.study_type) + "</p>" + h;
-  h += "<h4>" + (comp ? "Benchmarks" : "Measures") + "</h4>" + table(j.benchmarks, [["name", "Name"], ["metric", "Metric"], ["dataset", comp ? "Dataset" : "Data source"], ["split_and_size", comp ? "Split / size" : "Sample"]]);
+  if (j.benchmarks && j.benchmarks.length) h += "<p><b>" + (comp ? "Benchmarks" : "Measures") + ":</b> " + j.benchmarks.map(function (b) { return esc(b.name) + (b.metric ? " (" + esc(b.metric) + ")" : ""); }).join(" · ") + "</p>";
   if (j.design) h += "<h4>Design</h4><p>" + esc(j.design) + "</p>";
   if (j.ethics_and_safety && j.ethics_and_safety.length) h += "<h4>Ethics and safety</h4><ul>" + j.ethics_and_safety.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
   if (j.success_criteria && j.success_criteria.length) h += "<h4>If…</h4><ul>" + j.success_criteria.map(function (c) { return "<li><b>" + esc(c.outcome) + ":</b> " + esc(c.criterion) + "</li>"; }).join("") + "</ul>";
@@ -582,7 +583,9 @@ function drawAct(d) {
   }
   box.innerHTML = state.embedded ? (title === "Your call" ? "" : "<h3>" + title + "</h3>") + h : sec("call", title, h);
   bindAct(d);
-  if (state.wasRunning) scrollTo(0, 0);  // the report just appeared: start at the top
+  if (state.wasRunning) {  // a first report starts at the top; anything after your call goes straight to what is new
+    if (d.order.some(function (a) { return a.stage === "approval" || a.stage === "code" || a.stage === "paper"; })) box.scrollIntoView({block: "start"}); else scrollTo(0, 0);
+  }
 }
 function resultsBox(open) {
   return '<details class="rbox"' + (open ? " open" : "") + '><summary>Bring results back</summary><label class="f">Notes on this run (optional)</label>' +
