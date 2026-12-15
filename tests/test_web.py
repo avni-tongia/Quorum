@@ -159,7 +159,8 @@ class WebApp(unittest.TestCase):
         for anchor in ('id="takes"', 'id="discussion"', 'id="checks"', 'id="plan"', 'id="prior"'):
             self.assertIn(anchor, html)
         self.assertNotIn("No glossary yet", html)
-        self.assertNotIn("levelbar", html)
+        self.assertIn('class="off" title="Ready after the checkpoint">New to the field', html)  # only the panel's own words exist yet
+        self.assertNotIn('id="lv-newcomer"', html)
 
     def test_keeps_strangers_out(self):
         self.assertEqual(self.call("GET", "/api/home", cookie=False)[0], 401)

@@ -573,6 +573,11 @@ class App:
         if any(e.get("k") == "saved" for e in events[since:]):
             events = []
         record = live.record(events[since:], base)
+        if record:
+            try:
+                record["reading_level"] = store.load_project(project).get("reading_level", "expert")
+            except ValueError:
+                pass
         return {"html": page.session_fragment(record, live=True) if record else ""}
 
     def run(self, rid: str) -> Run:

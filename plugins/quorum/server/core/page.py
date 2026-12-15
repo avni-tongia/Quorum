@@ -40,7 +40,7 @@ main{width:100%;min-width:0;padding:0 28px 80px}
 .sec>summary h2{margin:0}.sec>summary:before{content:"▾";transition:transform .15s}.sec:not([open])>summary:before{transform:rotate(-90deg)}.sec>summary:after{content:"";flex:1;height:1px;background:#e8e8ec}
 [id]{scroll-margin-top:72px}
 .lvr{position:fixed;opacity:0;pointer-events:none}.v{display:none}
-.levelbar{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:11px 0;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid #f0f0f3;font-size:14px}
+.seg .off{padding:6px 15px;border-radius:99px;font-weight:600;font-size:13px;color:#a1a1aa;white-space:nowrap;cursor:default}.levelbar{position:sticky;top:0;z-index:4;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:11px 0;background:rgba(255,255,255,.94);backdrop-filter:blur(8px);border-bottom:1px solid #f0f0f3;font-size:14px}
 .seg{display:inline-flex;padding:3px;border-radius:99px;background:linear-gradient(90deg,#e0f2fe,#ede9fe,#fae8ff)}
 .seg label{padding:6px 15px;border-radius:99px;cursor:pointer;font-weight:600;font-size:13px;color:#3f3f46;white-space:nowrap}
 #lv-newcomer:checked~.shell .v-newcomer{display:block}#lv-newcomer:checked~.shell label[for=lv-newcomer]{background:#111827;color:#fff;box-shadow:0 2px 8px -2px rgba(0,0,0,.35)}#lv-newcomer:focus-visible~.shell label[for=lv-newcomer]{outline:2px solid #4f46e5;outline-offset:2px}
@@ -337,7 +337,14 @@ def _lines(text) -> str:
     return inline(text).replace("\n\n", "<br><br>").replace("\n", "<br>")
 
 
-def _level_bar(record: dict) -> str:
+def _level_bar(record: dict, live: bool = False) -> str:
+    if live:  # while the panel works there is only its own wording; your level is written after the checkpoint
+        mine = record.get("reading_level") if record.get("reading_level") in levels.LEVELS else "expert"
+        stops = "".join(f'<label for="lv-expert">{levels.NAMES[x]}</label>' if x == "expert" else
+                        f'<span class="off" title="Ready after the checkpoint">{levels.NAMES[x]}</span>' for x in levels.LEVELS)
+        hint = ("You're reading the panel's own words as they come in." if mine == "expert" else
+                f"You're reading the panel's own words as they come in. The “{levels.NAMES[mine]}” version is written after the checkpoint.")
+        return f'<div class="levelbar"><b>How well do you know this field?</b><div class="seg">{stops}</div><span class="muted">{hint}</span></div>'
     stops = "".join(f'<label for="lv-{level}">{levels.NAMES[level]}</label>' for level in levels.LEVELS)
     hint = "Further left explains more. Expert shows the panel's own words."
     if not record.get("levels"):
@@ -463,9 +470,9 @@ def mark_terms(html: str, entries: list) -> str:
     return "".join(out)
 
 
-def _switches(record: dict) -> str:
-    level = record.get("reading_level") if record.get("reading_level") in levels.LEVELS else "expert"
-    return "".join(f'<input type="radio" class="lvr" name="lv" id="lv-{x}"{" checked" if x == level else ""}>' for x in levels.LEVELS)
+def _switches(record: dict, live: bool = False) -> str:
+    level = record.get("reading_level") if record.get("reading_level") in levels.LEVELS and not live else "expert"
+    return "".join(f'<input type="radio" class="lvr" name="lv" id="lv-{x}"{" checked" if x == level else ""}>' for x in levels.LEVELS if x == "expert" or not live)
 
 
 def _sections(record: dict):
@@ -582,13 +589,13 @@ FOLDED = {"glossary", "decision"}  # sections that start closed
 
 def session_fragment(record: dict, live: bool = False) -> str:
     """The full sections, for the browser app to show on its own page (styled by scoped_css).
-    live: the session is still forming, so no level bar and no "no glossary yet"."""
+    live: the session is still forming, so only the panel's own words (Expert) and no "no glossary yet"."""
     sections, _, glossary = _sections(record)
     if live:
         sections = [s for s in sections if s[0] != "glossary" or glossary]
     body = "".join(f'<details class="sec" id="{a}" data-t="{escape(t)}"{"" if a in FOLDED else " open"}><summary><h2>{t}</h2></summary>{h}</details>' for a, t, h in sections)
     body = mark_terms(body, glossary).replace('<use href="#av-', '<use href="/avatars.svg#av-')  # the app loads the drawings as a file
-    return f'{_switches(record)}<div class="sv">{"" if live else _level_bar(record)}{body}</div>'
+    return f'{_switches(record, live)}<div class="sv">{_level_bar(record, live)}{body}</div>'
 
 
 def scoped_css() -> str:
