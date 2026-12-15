@@ -522,7 +522,7 @@ def _sections(record: dict):
     if plan.get("applicable") is False:
         body += f'<div class="card">{_by("Tinker", "The experiment")}<p>No experiment applies. {inline(plan.get("why_not", ""))}</p></div>'
     elif plan or bars:
-        body += f'<div class="card">{_by("Tinker", "The experiment · designed by Tinker")}{bars}{"".join(block(k, plan[k]) for k in main if plan.get(k))}</div>'
+        body += f'<div class="card">{_by("Tinker", "The experiment · designed by Tinker")}{bars}{"".join(block(k, plan[k]).replace("</h3>", "</h3>" + CONDITIONS_NOTE, 1) if k == "conditions" else block(k, plan[k]) for k in main if plan.get(k))}</div>'
     more = "".join(block(k, v) for k, v in plan.items() if k not in main + ["applicable", "objective", "why_not", "study_type"] and v not in (None, "", [], {}))
     for heading, key in (("How it differs from prior work", "differentiation"), ("How your notes shaped it", "context_alignment"),
                          ("Where the panel disagreed", "disagreements"), ("Open questions", "open_questions"), ("What was dropped, and why", "dropped")):
@@ -584,6 +584,7 @@ def _sections(record: dict):
     return sections, stops, glossary
 
 
+CONDITIONS_NOTE = '<p class="muted">Each condition is one setup the experiment runs; the names are the labels used in the code and the results file.</p>'
 FOLDED = {"glossary", "decision"}  # sections that start closed
 
 
