@@ -1,6 +1,6 @@
 ---
 name: discuss
-description: Run just the discussion for a question: Sage, Flint and Tinker give independent takes, then debate with Lexi. No recommendation and nothing to approve.
+description: "Run just the discussion for a question: Sage, Flint and Tinker give independent takes, then debate with Lexi. No recommendation and nothing to approve."
 argument-hint: <project> <question>   |   <project> <session-id> [guidance]
 disable-model-invocation: true
 allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source

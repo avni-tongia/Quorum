@@ -1,6 +1,6 @@
 ---
 name: benchmark
-description: Run just the benchmark plan: Tinker designs the experiment, the conditions, the benchmarks and the bars to clear, for a direction or for what a session already recommends. You can approve it to go on to code.
+description: "Run just the benchmark plan: Tinker designs the experiment, the conditions, the benchmarks and the bars to clear, for a direction or for what a session already recommends. You can approve it to go on to code."
 argument-hint: <project> <direction or question>   |   <project> <session-id> [guidance]
 disable-model-invocation: true
 allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__record_decision mcp__plugin_quorum_research__snapshot mcp__plugin_quorum_research__set_hypothesis mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source

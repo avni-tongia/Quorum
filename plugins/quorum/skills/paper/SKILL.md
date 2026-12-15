@@ -1,6 +1,6 @@
 ---
 name: paper
-description: Draft the research paper for a Quorum session that has results: a LaTeX project and a zip, for whichever LaTeX editor you use. Numbers, tables and citations are checked by code.
+description: "Draft the research paper for a Quorum session that has results: a LaTeX project and a zip, for whichever LaTeX editor you use. Numbers, tables and citations are checked by code."
 argument-hint: <project> <session-id> [venue, length or changes]
 disable-model-invocation: true
 allowed-tools: Agent Read mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__get_paper_inputs mcp__plugin_quorum_research__save_paper mcp__plugin_quorum_research__snapshot

@@ -1,7 +1,7 @@
 ---
 name: metrics
 description: Show how Quorum is doing — research quality, usage per helper, server errors and what needs attention.
-argument-hint: [project]
+argument-hint: "[project]"
 disable-model-invocation: true
 allowed-tools: mcp__plugin_quorum_research__metrics
 ---

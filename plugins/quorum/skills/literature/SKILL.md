@@ -1,6 +1,6 @@
 ---
 name: literature
-description: Run just the literature part for a question: Lexi maps prior work as a connected map of topics, papers, gaps and hypotheses, with the published numbers to beat. No discussion, no recommendation.
+description: "Run just the literature part for a question: Lexi maps prior work as a connected map of topics, papers, gaps and hypotheses, with the published numbers to beat. No discussion, no recommendation."
 argument-hint: <project> <question>   |   <project> <session-id> [guidance]
 disable-model-invocation: true
 allowed-tools: Agent Read WebSearch WebFetch mcp__plugin_quorum_research__list_projects mcp__plugin_quorum_research__create_project mcp__plugin_quorum_research__get_project_context mcp__plugin_quorum_research__get_session mcp__plugin_quorum_research__verify_citations mcp__plugin_quorum_research__save_session mcp__plugin_quorum_research__annotate_session mcp__plugin_quorum_research__show_page mcp__plugin_quorum_research__list_sources mcp__plugin_quorum_research__add_sources mcp__plugin_quorum_research__read_source
