@@ -164,6 +164,8 @@ In `~/QuorumResearch` (or `QUORUM_DATA_DIR`), never touched by installing or upd
 - **Opening files.** It opens session pages and the app in your browser, and on a Mac reads PDFs you add with the system's own PDF text reader (`pdftotext` if installed).
 - **No tracking.** No analytics, no accounts, no data kept anywhere but your computer. `/quorum:metrics` only reads your own files.
 
+The full [privacy policy](PRIVACY.md) says the same in more detail.
+
 # Troubleshooting
 
 - **"Claude Code's command line must be signed in":** run `claude auth login` once in a terminal. The desktop app's sign-in doesn't cover the command line.

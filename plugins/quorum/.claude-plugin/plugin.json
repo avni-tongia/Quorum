@@ -8,6 +8,7 @@
   "repository": "https://github.com/avni-tongia/Quorum-Plugin",
   "documentationUrl": "https://github.com/avni-tongia/Quorum-Plugin#readme",
   "supportUrl": "https://github.com/avni-tongia/Quorum-Plugin/issues",
+  "privacyPolicyUrl": "https://github.com/avni-tongia/Quorum-Plugin/blob/main/PRIVACY.md",
   "license": "MIT",
   "keywords": ["research", "literature-review", "benchmarking", "subagents"],
   "network": {
