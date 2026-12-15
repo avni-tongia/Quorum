@@ -569,7 +569,7 @@ def _sections(record: dict):
     return sections, stops, glossary
 
 
-FOLDED = {"glossary"}  # sections that start closed
+FOLDED = {"glossary", "decision"}  # sections that start closed
 
 
 def session_fragment(record: dict, live: bool = False) -> str:
