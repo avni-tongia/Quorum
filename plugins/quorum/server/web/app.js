@@ -552,10 +552,27 @@ function drawFeed(d) {
   $("feed").innerHTML = secs.map(function (x) { return x.kind ? sec(x.key, x.title, x.html) : x.html; }).join("");
 }
 
+function nowLine(d) {
+  var busy = d.order.filter(function (a) { return a.state === "start"; });
+  if (busy.length) return busy.map(function (a) {
+    var p = PEOPLE[a.who] || PEOPLE.orchestrator, doing = d.act[a.who];
+    return "<b>" + p.n + "</b> is on the " + esc((STAGE_NAME[a.stage] || "work").toLowerCase()) + (doing ? ": " + esc(doing) : "") + ".";
+  }).join(" ") + (busy.some(function (a) { return a.stage === "code" || a.stage === "paper"; }) ? " This part usually takes a few minutes." : "");
+  var yi = -1, n = 0; state.events.forEach(function (e, i) { if (e.k === "you") { yi = i; n++; } });
+  var t = yi >= 0 ? state.events[yi].text || "" : "", since = d.order.some(function (a) { return a.di > yi; });
+  if (n <= 1 && !d.order.length) return "<b>Orchestrator</b> is reading your question and briefing the panel.";
+  if (since) return "<b>Orchestrator</b> is putting the panel's work together and starting the next step.";
+  if (/^approve/i.test(t) && !d.approved) return "<b>Orchestrator</b> is recording your decision, then hands the plan to Tinker.";
+  if (d.approved && /Format:|Setting:/.test(t)) return "<b>Orchestrator</b> is handing your answers to Tinker, who then writes the " + (/Setting:/.test(t) ? "protocol" : "code") + ".";
+  if (yi >= 0) return "<b>Orchestrator</b> is reading your reply and getting the panel going.";
+  return "<b>Orchestrator</b> is setting up the session.";
+}
 function drawAct(d) {
   var m = state.meta, box = $("act"), h = "", canResults = d.approved || d.resultsIn || d.stageSeen.code != null;
   var title = "Reply";
-  if (m.status === "running") { box.innerHTML = ""; return; }
+  if (state.approving && m.status !== "running" && m.waiting === "checkpoint") return;  // keep the half-filled answers while polling
+  state.approving = false;
+  if (m.status === "running") { box.innerHTML = '<p class="now"><span class="dot"></span><span>' + nowLine(d) + "</span></p>"; return; }
   // on the session page the recommendation is already above, so don't repeat the chat's copy of it
   var lastText = d.last || "";
   // The form below asks Tinker's questions itself, so drop the quoted question block (and the rule above it) from the message.
@@ -589,17 +606,9 @@ function drawAct(d) {
       '<div class="who"><span class="muted">Who redoes their take:</span>' + ["Sage", "Flint", "Tinker", "Lexi"].map(function (n) { return '<button aria-pressed="false" data-who="' + n + '">' + n + "</button>"; }).join("") +
       '<span class="muted" id="whoall">everyone</span></div><button class="btn" id="send">Send back</button></div></div>' + (canResults ? resultsBox(false) : "") + '<div id="e"></div></div>';
   } else if (m.waiting === "code_questions") {
-    title = "Before Tinker writes the code"; h = '<div class="act-panel">' +
-      '<label class="f">Format</label><div class="seg"><label><input type="radio" name="fmt" value="a Python script" checked>Python script</label><label><input type="radio" name="fmt" value="a Jupyter notebook (.ipynb)">Jupyter notebook</label></div>' +
-      '<label class="f">Compute you have</label><textarea id="comp" placeholder="Where it runs (laptop, Colab, cloud, cluster), GPU and memory, how many, and how many hours you can spend"></textarea>' +
-      '<label class="f">Already set up (optional)</label><textarea id="have" placeholder="Model weights, libraries or datasets to use; anything not to download"></textarea><div class="row"><button class="btn primary" id="codego">Write the code</button></div><div id="e"></div>' + (last ? '<details class="rbox"><summary>Notes from the approval step</summary>' + last + "</details>" : "") + "</div>";
+    title = "Before Tinker writes the code"; h = '<div class="act-panel">' + codeForm() + (last ? '<details class="rbox"><summary>Notes from the approval step</summary>' + last + "</details>" : "") + "</div>";
   } else if (m.waiting === "protocol_questions") {
-    title = "Before Tinker writes the protocol"; h = '<div class="act-panel">' +
-      '<label class="f">Setting</label><textarea id="pset" placeholder="Where it runs (lab, clinic, online, field site) and the equipment, materials or instruments you have"></textarea>' +
-      '<label class="f">People and time</label><textarea id="ppl" placeholder="Who can run it, how many participants, samples or sites you can reach, and over how long"></textarea>' +
-      '<label class="f">Approvals</label><textarea id="papp" placeholder="Which of the approvals in the plan you already have or have applied for"></textarea>' +
-      '<label class="f">Analysis script</label><div class="seg"><label><input type="radio" name="pan" value="none: use the results Quorum computes from the data sheet" checked>None, Quorum computes it</label><label><input type="radio" name="pan" value="an R script">R script</label><label><input type="radio" name="pan" value="a Python script">Python script</label></div>' +
-      '<div class="row"><button class="btn primary" id="protgo">Write the protocol</button></div><div id="e"></div>' + (last ? '<details class="rbox"><summary>Notes from the approval step</summary>' + last + "</details>" : "") + "</div>";
+    title = "Before Tinker writes the protocol"; h = '<div class="act-panel">' + protoForm() + (last ? '<details class="rbox"><summary>Notes from the approval step</summary>' + last + "</details>" : "") + "</div>";
   } else if (m.waiting === "results") {
     var lab = m.study_type && m.study_type !== "computational";
     title = lab ? "Run the study, then bring the data back" : "Run it, then bring the results back"; h = '<div class="act-panel">' + last +
@@ -610,6 +619,28 @@ function drawAct(d) {
   }
   box.innerHTML = state.embedded ? (/Your call$/.test(title) ? "" : "<h3>" + title + "</h3>") + h : sec("call", title, h);
   bindAct(d);
+}
+function codeForm(go) {
+  return '<label class="f">Format</label><div class="seg"><label><input type="radio" name="fmt" value="a Python script" checked>Python script</label><label><input type="radio" name="fmt" value="a Jupyter notebook (.ipynb)">Jupyter notebook</label></div>' +
+    '<label class="f">Compute you have</label><textarea id="comp" placeholder="Where it runs (laptop, Colab, cloud, cluster), GPU and memory, how many, and how many hours you can spend"></textarea>' +
+    '<label class="f">Already set up (optional)</label><textarea id="have" placeholder="Model weights, libraries or datasets to use; anything not to download"></textarea><div class="row"><button class="btn primary" id="codego">' + (go || "Write the code") + '</button></div><div id="e"></div>';
+}
+function protoForm(go) {
+  return '<label class="f">Setting</label><textarea id="pset" placeholder="Where it runs (lab, clinic, online, field site) and the equipment, materials or instruments you have"></textarea>' +
+    '<label class="f">People and time</label><textarea id="ppl" placeholder="Who can run it, how many participants, samples or sites you can reach, and over how long"></textarea>' +
+    '<label class="f">Approvals</label><textarea id="papp" placeholder="Which of the approvals in the plan you already have or have applied for"></textarea>' +
+    '<label class="f">Analysis script</label><div class="seg"><label><input type="radio" name="pan" value="none: use the results Quorum computes from the data sheet" checked>None, Quorum computes it</label><label><input type="radio" name="pan" value="an R script">R script</label><label><input type="radio" name="pan" value="a Python script">Python script</label></div>' +
+    '<div class="row"><button class="btn primary" id="protgo">' + (go || "Write the protocol") + '</button></div><div id="e"></div>';
+}
+// Approve opens Tinker's questions straight away; the approval and the answers go to the panel together.
+function approveFirst(who) {
+  state.approving = true;
+  var lab = /study plan/.test((document.querySelector("#plan") || {dataset: {}}).dataset.t || ""), box = $("act").querySelector(".act-panel");
+  box.innerHTML = '<p class="ok-line"><b>Approving ' + (who ? esc(who) + "'s view" : "the recommendation") + '.</b> One more step: tell Tinker how you will run it, so the ' + (lab ? "protocol" : "code") + ' fits. <a href="#" id="undo">Change my mind</a></p>' +
+    (lab ? protoForm("Approve and write the protocol") : codeForm("Approve and write the code"));
+  $("undo").onclick = function (e) { e.preventDefault(); state.approving = false; drawAct(derive()); };
+  bindAct("approve" + (who ? " " + who : ""));
+  ($("comp") || $("pset")).focus();
 }
 function resultsBox(open) {
   return '<details class="rbox"' + (open ? " open" : "") + '><summary>Bring results back</summary><label class="f">Notes on this run (optional)</label>' +
@@ -625,16 +656,16 @@ function say(text, btn) {
   if (btn) btn.disabled = true;
   api("/api/reply", {run: state.run, text: text}).then(sent).catch(function (e) { $("e").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; if (btn) btn.disabled = false; });
 }
-function bindAct() {
-  var a = $("approve"), s = $("send");
-  if (a) a.onclick = function () { say(state.meta && derive().resultsIn ? "next" : "approve", a); };
+function bindAct(approving) {
+  var a = $("approve"), s = $("send"), pre = approving ? approving + "\n\nTinker's questions, answered: " : "";
+  if (a) a.onclick = function () { if (derive().resultsIn) say("next", a); else approveFirst(""); };
   var ap = $("approveP"), picked = "";
   document.querySelectorAll("[data-pick]").forEach(function (b) { b.onclick = function () {
     picked = b.getAttribute("data-pick");
     document.querySelectorAll("[data-pick]").forEach(function (x) { x.setAttribute("aria-checked", x === b); });
     ap.disabled = false; ap.textContent = "Approve " + picked + "'s view"; ap.className = "btn green";
   }; });
-  if (ap) ap.onclick = function () { say("approve " + picked, ap); };
+  if (ap) ap.onclick = function () { approveFirst(picked); };
   document.querySelectorAll("[data-who]").forEach(function (b) { b.onclick = function () {
     b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
     $("whoall").style.display = document.querySelector('[data-who][aria-pressed="true"]') ? "none" : "";
@@ -652,12 +683,12 @@ function bindAct() {
   var c = $("codego");
   if (c) c.onclick = function () {
     var comp = $("comp").value.trim(); if (!comp) { $("e").innerHTML = '<div class="err">Say what compute you have, so the code fits it.</div>'; return; }
-    say("Format: " + document.querySelector("input[name=fmt]:checked").value + ". Compute: " + comp + ". Already set up: " + ($("have").value.trim() || "nothing in particular") + ".", c);
+    say(pre + "Format: " + document.querySelector("input[name=fmt]:checked").value + ". Compute: " + comp + ". Already set up: " + ($("have").value.trim() || "nothing in particular") + ".", c);
   };
   var pg = $("protgo");
   if (pg) pg.onclick = function () {
     var st = $("pset").value.trim(); if (!st) { $("e").innerHTML = '<div class="err">Say where it runs and what you have, so the protocol fits it.</div>'; return; }
-    say("Setting: " + st + ". People and time: " + ($("ppl").value.trim() || "not said") + ". Approvals: " + ($("papp").value.trim() || "none yet") + ". Analysis: " + document.querySelector("input[name=pan]:checked").value + ".", pg);
+    say(pre + "Setting: " + st + ". People and time: " + ($("ppl").value.trim() || "not said") + ". Approvals: " + ($("papp").value.trim() || "none yet") + ". Analysis: " + document.querySelector("input[name=pan]:checked").value + ".", pg);
   };
   var rf = $("rfile"), rs = $("rsend"), body = "";
   if (rf) { rf.onchange = function () { var f = rf.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { body = r.result; rs.disabled = false; rs.setAttribute("data-name", f.name); }; r.readAsText(f); }; }

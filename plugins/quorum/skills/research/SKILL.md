@@ -168,7 +168,7 @@ Then post the checkpoint. **Keep it brief, about 15 lines.** Every full section 
 - **`approve`** (or yes / ok / looks good):
   1. Call `record_decision` with `outcome` set to the recommendation summary. Pass the `benchmark_plan` exactly as the human saw it, plus a 2–4 sentence `brief_update`.
   2. Call `show_page`. Post one line and nothing more about the approval: `✅ Approved. Decision <n> is recorded.` Don't restate the decision, a snapshot or the citations: they are on the session page.
-  3. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop.
+  3. If the plan is applicable, go to **Code the experiment** (computational) or **Write the protocol** (lab, human, field) below: ask Tinker's questions and stop. If the reply already answers them (the browser app sends `approve` together with "Tinker's questions, answered: …"), don't ask: go straight on to Tinker with those answers.
 - **`approve <persona>`:** the same, but the `outcome` is that persona's own position, with `basis: "persona"` and its name. First re-run step 6 for that position, because the plan must match what was approved.
 - **`accept H1`, `reject H2 because …`, `H3 is inconclusive`:** only once results have come back for this session. Before that, say that hypotheses are settled against the results, and nothing else. Then call `set_hypothesis` with their reason in their words, then `show_page`. This settles a hypothesis, not the decision. Only the human does this; never infer it from results or from the panel.
 - **`next`** (after results): the same as `approve`: the recommended next experiment becomes the new decision.
