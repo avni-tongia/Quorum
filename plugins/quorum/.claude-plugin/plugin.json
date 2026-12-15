@@ -4,15 +4,20 @@
   "icon": "./.claude-plugin/icon.png",
   "version": "0.15.0",
   "description": "A research group of Claude persona subagents: maps prior work, debates, recommends with a benchmark plan you approve, and checks results by code.",
-  "author": { "name": "avni-tongia", "url": "https://github.com/avni-tongia" },
+  "author": {
+    "name": "avni-tongia",
+    "url": "https://github.com/avni-tongia"
+  },
   "homepage": "https://github.com/avni-tongia/Quorum-Plugin",
   "repository": "https://github.com/avni-tongia/Quorum-Plugin",
   "documentationUrl": "https://github.com/avni-tongia/Quorum-Plugin#readme",
   "supportUrl": "https://github.com/avni-tongia/Quorum-Plugin/issues",
   "privacyPolicyUrl": "https://github.com/avni-tongia/Quorum-Plugin/blob/main/PRIVACY.md",
   "license": "MIT",
-  "keywords": ["research", "literature-review", "benchmarking", "subagents"],
-  "network": {
-    "hosts": ["api.openalex.org", "export.arxiv.org", "arxiv.org", "www.ebi.ac.uk"]
-  }
+  "keywords": [
+    "research",
+    "literature-review",
+    "benchmarking",
+    "subagents"
+  ]
 }

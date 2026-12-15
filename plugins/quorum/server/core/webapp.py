@@ -257,7 +257,7 @@ class Titles:
         names = []
         try:
             ask = TITLE_ASK + "\n".join(f"{i + 1}. {q[:600]}" for i, q in enumerate(questions))
-            env = {k: v for k, v in os.environ.items() if k != "ANTHROPIC_API_KEY"}
+            env = _env()
             out = subprocess.run([self.binary, "-p", ask, "--model", "haiku", "--tools", "", "--strict-mcp-config", "--no-session-persistence"],
                                  capture_output=True, text=True, timeout=90, env=env, stdin=subprocess.DEVNULL, cwd=str(self.path.parent)).stdout
             found = re.search(r"\[.*\]", out, re.S)
