@@ -401,7 +401,7 @@ function drawRun() {
   $("cast").innerHTML = cast.join("");
   loadRecord(m, running);
   drawFeed(d);
-  var sig = [m.status, m.waiting, d.approved, d.resultsIn, d.paperDone, state.events.filter(function (e) { return e.k === "error"; }).length].join("|");
+  var sig = [m.status, m.waiting, d.approved, d.resultsIn, d.paperDone, state.events.filter(function (e) { return e.k === "error"; }).length, running ? nowLine(d) : ""].join("|");
   if (sig !== state.sig) { state.sig = sig; drawAct(d); }
   drawTrack(d, shown, running);
  
@@ -554,9 +554,13 @@ function drawFeed(d) {
 
 function nowLine(d) {
   var busy = d.order.filter(function (a) { return a.state === "start"; });
-  if (busy.length) return busy.map(function (a) {
-    var p = PEOPLE[a.who] || PEOPLE.orchestrator, doing = d.act[a.who];
-    return "<b>" + p.n + "</b> is on the " + esc((STAGE_NAME[a.stage] || "work").toLowerCase()) + (doing ? ": " + esc(doing) : "") + ".";
+  var byStage = {};
+  busy.forEach(function (a) { (byStage[a.stage] = byStage[a.stage] || []).push(a.who); });
+  if (busy.length) return Object.keys(byStage).map(function (k) {
+    var who = byStage[k], names = who.map(function (w) { return "<b>" + (PEOPLE[w] || PEOPLE.orchestrator).n + "</b>"; }), doing = who.length === 1 && d.act[who[0]];
+    if (doing && doing.length > 70) doing = doing.slice(0, 67).replace(/\s+\S*$/, "") + "…";
+    return names.slice(0, -1).join(", ") + (names.length > 1 ? " and " : "") + names[names.length - 1] + (names.length > 1 ? " are" : " is") +
+      " on the " + esc((STAGE_NAME[k] || "work").toLowerCase()) + (doing ? ": " + esc(doing) : "") + ".";
   }).join(" ") + (busy.some(function (a) { return a.stage === "code" || a.stage === "paper"; }) ? " This part usually takes a few minutes." : "");
   var yi = -1, n = 0; state.events.forEach(function (e, i) { if (e.k === "you") { yi = i; n++; } });
   var t = yi >= 0 ? state.events[yi].text || "" : "", since = d.order.some(function (a) { return a.di > yi; });
