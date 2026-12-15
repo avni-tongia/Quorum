@@ -560,6 +560,7 @@ function drawAct(d) {
   var lastText = d.last || "";
   // The form below asks Tinker's questions itself, so drop the quoted question block (and the rule above it) from the message.
   if (m.waiting === "code_questions" || m.waiting === "protocol_questions") lastText = lastText.replace(/(\n\s*-{3,}\s*)?\n?>[^\n]*Before I write the (code|protocol)[\s\S]*?(?=\n(?!>)|$)/, "").trim();
+  lastText = lastText.replace(/^.*page didn.t open automatically.*$/gm, "").replace(/^\s*(>\s*)?\*\*Your call\.\*\*.*$/gm, "").trim();
   var last = lastText && !(state.embedded && m.waiting === "checkpoint") ? '<div class="body">' + md(lastText) + "</div>" : "";
   if (m.status === "error") {
     title = "This run stopped"; h = '<div class="act-panel"><p class="muted">Your work so far is saved. You can send a message to carry on.</p>' + replyBox("Send") + "</div>";
@@ -580,10 +581,13 @@ function drawAct(d) {
       '<label class="f">Or send it back</label><div class="chips row"><button id="newdir">Ask for new directions</button><span class="muted">The results stay in the panel\'s context.</span></div>' +
       '<textarea id="reply" placeholder="What should change?"></textarea><div class="row"><button class="btn" id="send">Send back</button></div>' + resultsBox(false) + '<div id="e"></div></div>';
     else h = '<div class="act-panel">' + last +
-      '<div class="row"><button class="btn green" id="approve">Approve this recommendation</button><select id="persona"><option value="">Adopt one persona\'s view instead…</option>' +
-      ["Sage", "Flint", "Tinker", "Lexi"].map(function (n) { return "<option>" + n + "</option>"; }).join("") + '</select><button class="btn" id="approveP" disabled>Approve that</button></div>' +
-      '<label class="f">Or send it back with your guidance</label><div class="chips row">' + ["@Sage", "@Flint", "@Tinker", "@Lexi"].map(function (n) { return '<button data-at="' + n + '">' + n + "</button>"; }).join("") +
-      '<span class="muted">name who should redo their take; leave empty for everyone</span></div><textarea id="reply" placeholder="What should change?"></textarea><div class="row"><button class="btn primary" id="send">Send back</button></div>' + (canResults ? resultsBox(false) : "") + '<div id="e"></div></div>';
+      '<div class="decide"><button class="btn green big" id="approve">Approve the recommendation</button><span class="muted">Tinker then asks what compute you have and writes the code.</span></div>' +
+      '<div class="alts"><div class="alt"><h4>Go with one persona instead</h4><p class="muted">Their take becomes the plan.</p><div class="pick" role="radiogroup">' +
+      ["sage", "flint", "tinker", "lexi"].map(function (k) { return '<button role="radio" aria-checked="false" data-pick="' + PEOPLE[k].n + '">' + face(k) + "<span>" + PEOPLE[k].n + "<small>" + PEOPLE[k].r + "</small></span></button>"; }).join("") +
+      '</div><button class="btn" id="approveP" disabled>Pick a persona</button></div>' +
+      '<div class="alt"><h4>Send it back</h4><p class="muted">The panel redoes the round with your guidance.</p><textarea id="reply" placeholder="What should change?"></textarea>' +
+      '<div class="who"><span class="muted">Who redoes their take:</span>' + ["Sage", "Flint", "Tinker", "Lexi"].map(function (n) { return '<button aria-pressed="false" data-who="' + n + '">' + n + "</button>"; }).join("") +
+      '<span class="muted" id="whoall">everyone</span></div><button class="btn" id="send">Send back</button></div></div>' + (canResults ? resultsBox(false) : "") + '<div id="e"></div></div>';
   } else if (m.waiting === "code_questions") {
     title = "Before Tinker writes the code"; h = '<div class="act-panel">' +
       '<label class="f">Format</label><div class="seg"><label><input type="radio" name="fmt" value="a Python script" checked>Python script</label><label><input type="radio" name="fmt" value="a Jupyter notebook (.ipynb)">Jupyter notebook</label></div>' +
@@ -622,11 +626,21 @@ function say(text, btn) {
   api("/api/reply", {run: state.run, text: text}).then(sent).catch(function (e) { $("e").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; if (btn) btn.disabled = false; });
 }
 function bindAct() {
-  var a = $("approve"), s = $("send"), pe = $("persona");
+  var a = $("approve"), s = $("send");
   if (a) a.onclick = function () { say(state.meta && derive().resultsIn ? "next" : "approve", a); };
-  if (pe) { pe.onchange = function () { $("approveP").disabled = !pe.value; }; $("approveP").onclick = function () { say("approve " + pe.value, $("approveP")); }; }
+  var ap = $("approveP"), picked = "";
+  document.querySelectorAll("[data-pick]").forEach(function (b) { b.onclick = function () {
+    picked = b.getAttribute("data-pick");
+    document.querySelectorAll("[data-pick]").forEach(function (x) { x.setAttribute("aria-checked", x === b); });
+    ap.disabled = false; ap.textContent = "Approve " + picked + "'s view"; ap.className = "btn green";
+  }; });
+  if (ap) ap.onclick = function () { say("approve " + picked, ap); };
+  document.querySelectorAll("[data-who]").forEach(function (b) { b.onclick = function () {
+    b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+    $("whoall").style.display = document.querySelector('[data-who][aria-pressed="true"]') ? "none" : "";
+  }; });
   document.querySelectorAll("[data-at]").forEach(function (b) { b.onclick = function () { var t = $("reply"); t.value = (b.getAttribute("data-at") + " " + t.value).replace(/\s+$/, " "); t.focus(); }; });
-  if (s) s.onclick = function () { var t = $("reply").value.trim(); if (!t) { $("e").innerHTML = '<div class="err">Type something first.</div>'; return; } say(t, s); };
+  if (s) s.onclick = function () { var t = $("reply").value.trim(), who = [].map.call(document.querySelectorAll('[data-who][aria-pressed="true"]'), function (b) { return "@" + b.getAttribute("data-who"); }).join(" "); if (!t) { $("e").innerHTML = '<div class="err">Type something first.</div>'; return; } say(who ? who + " " + t : t, s); };
   function ask(text, btn) { btn.disabled = true; api("/api/paper", {run: state.run, text: text}).then(sent).catch(function (e) { $("e").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; btn.disabled = false; }); }
   document.querySelectorAll("[data-part]").forEach(function (b) { b.onclick = function () { b.disabled = true; api("/api/stage", {run: state.run, part: b.getAttribute("data-part")}).then(sent).catch(function (e) { $("e").innerHTML = '<div class="err">' + esc(e.message) + "</div>"; b.disabled = false; }); }; });
   var rd = $("redo");
