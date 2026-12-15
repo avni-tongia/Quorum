@@ -380,7 +380,7 @@ def _hyp_state(h: dict):
 
 def hypotheses_cards(record: dict) -> str:
     """The hypotheses as one table: each one, when to accept or reject it, how it is tested, and, once results are in, what they show."""
-    rows, settled = [], False
+    rows, tags, settled = [], [], False
     for h in knowledge.hypotheses_view(record):
         _, pill = _hyp_state(h)
         key = f"hyp.{h['id']}"
@@ -395,14 +395,22 @@ def hypotheses_cards(record: dict) -> str:
         if h["call"] and h["call"].get("reason"):
             result += f'<p><b>Your reason:</b> {inline(h["call"]["reason"])}</p>'
         settled = settled or bool(result)
-        rows.append((f'<td><b>{escape(h["id"])}</b><br>{pill}{fixed}</td><td class="position">{_voiced(record, key + ".statement", h["statement"], inline)}</td>'
+        tags.append((pill, fixed))
+        rows.append((f'<td><b>{escape(h["id"])}</b><br>{{tags}}</td><td class="position">{_voiced(record, key + ".statement", h["statement"], inline)}</td>'
                      f'<td>{_voiced(record, key + ".accept_if", h["accept_if"], prose)}</td><td>{_voiced(record, key + ".reject_if", h["reject_if"], prose)}</td>'
                      f'<td>{test}</td>', result))
     if not rows:
         return ""
+    # a tag every row shares says nothing row by row: say it once above the table
+    same = [len(set(t[i] for t in tags)) == 1 and tags[0][i] for i in (0, 1)]
+    if len(rows) == 1:
+        same = [False, False]
+    rows = [(cells.replace("<br>{tags}", "".join(t[i] for i in (0, 1) if not same[i]) and "<br>" + "".join(t[i] for i in (0, 1) if not same[i])), result) for (cells, result), t in zip(rows, tags)]
+    said = [x for x in (same[0] and "are " + re.sub("<[^>]+>", "", tags[0][0]).strip().lower(), same[1] and "were fixed when you approved the plan") if x]
+    note = f"All {len(rows)} " + " and ".join(said) if said and len(rows) > 1 else ""
     head = '<th></th><th>Hypothesis</th><th><span class="pill good">Accept if</span></th><th><span class="pill bad">Reject if</span></th><th>Test</th>' + ("<th>What the results show</th>" if settled else "")
     body = "".join(f"<tr>{cells}{f'<td>{result}</td>' if settled else ''}</tr>" for cells, result in rows)
-    out = f'<div class="card"><div class="scroll"><table class="hyps"><tr>{head}</tr>{body}</table></div>'
+    out = (f'<p class="muted">{note}.</p>' if note else "") + f'<div class="card"><div class="scroll"><table class="hyps"><tr>{head}</tr>{body}</table></div>'
     if settled:
         out += '<p class="muted">The results column is a conservative comparison of the reported intervals, not the plan\'s statistical test.</p>'
     if any(d.get("results") for d in record.get("decisions", [])):  # settled against results, never before
