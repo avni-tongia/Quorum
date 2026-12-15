@@ -27,7 +27,20 @@ from . import paper as paper_core
 
 ROOT = Path(__file__).resolve().parents[2]          # the plugin folder
 WEB = Path(__file__).resolve().parents[1] / "web"
-ALLOWED = "Agent,Read,WebSearch,WebFetch,mcp__plugin_quorum_research"
+NAMED = re.compile(r"""["'`]((?:~|/)[^"'`\n]+)["'`]|((?:~|/)[^\s"'`<>]+)""")
+
+
+def allowed(texts=()) -> str:
+    """The tools a background run may use without asking. Reading is limited to the data folder, the plugin's
+    own instructions and the files you name in your messages, so a web page can't steer it to other files."""
+    paths = {store.data_root().resolve(), ROOT.resolve()}
+    for text in texts:
+        for m in NAMED.finditer(text or ""):
+            path = Path(os.path.expanduser((m.group(1) or m.group(2)).rstrip(".,;:)!?"))).resolve()
+            if path.exists() and path != Path("/"):
+                paths.add(path)
+    reads = [f"Read(/{p}/**)" if p.is_dir() else f"Read(/{p})" for p in sorted(paths)]
+    return ",".join(["Agent", *reads, "WebSearch", "WebFetch", "mcp__plugin_quorum_research"])
 WHO = {"literature-reviewer": "lexi", "domain-expert": "sage", "critic": "flint", "experiment-designer": "tinker",
        "fact-checker": "verity", "explainer": "explainer", "paper-writer": "quill"}
 TASKS = (("RESULTS REVIEW", "review"), ("LITERATURE REVIEW", "literature"), ("INDIVIDUAL TAKE", "takes"), ("OPENING THE DISCUSSION", "discussion"),
@@ -280,7 +293,7 @@ def write_level(binary: str, project: str, sid: str, level: str) -> str:
     if not levels.missing(store.load_session(project, sid), level):
         return "ready"
     try:
-        WRITING[key] = subprocess.Popen([binary, "-p", f"/quorum:level {project} {level} {sid} only", "--plugin-dir", str(ROOT), "--allowedTools", ALLOWED],
+        WRITING[key] = subprocess.Popen([binary, "-p", f"/quorum:level {project} {level} {sid} only", "--plugin-dir", str(ROOT), "--allowedTools", allowed()],
                                         cwd=str(store.data_root()), env=_env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     except OSError:
         return "missing"
@@ -338,7 +351,7 @@ class Run:
 
     def _work(self, prompt: str, binary: str, data_root: Path):
         cmd = [binary, "-p", prompt, "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--forward-subagent-text",
-               "--plugin-dir", str(ROOT), "--allowedTools", ALLOWED]
+               "--plugin-dir", str(ROOT), "--allowedTools", allowed(e.get("text", "") for e in self.events if e.get("k") == "you")]
         if self.meta.get("claude"):
             cmd += ["--resume", self.meta["claude"]]
         env = _env()

@@ -54,6 +54,20 @@ class WebApp(unittest.TestCase):
             time.sleep(0.05)
         self.fail(f"never reached {waiting}: {v['meta']}")
 
+    def test_background_runs_read_only_the_data_folder_the_plugin_and_named_files(self):
+        named = Path(self.tmp.name).parent / "quorum_named_note.txt"
+        named.write_text("x")
+        try:
+            rules = self.webapp.allowed([f"Use my notes in '{named}', and ~/no/such/file.pdf."]).split(",")
+        finally:
+            named.unlink()
+        reads = [r for r in rules if r.startswith("Read")]
+        self.assertIn(f"Read(/{Path(self.tmp.name).resolve()}/**)", reads)
+        self.assertIn(f"Read(/{named.resolve()})", reads)
+        self.assertTrue(any(r.endswith("plugins/quorum/**)") for r in reads))
+        self.assertEqual(len(reads), 3)  # nothing else, and never a bare Read
+        self.assertIn("WebFetch", rules)
+
     def test_names_renames_and_trashes_projects_and_questions(self):
         _, started, _ = self.call("POST", "/api/start", {"project": "demo", "description": "About x", "question": "How do you stop mode collapse in fine-tuned question generators?"})
         sid = self.wait_for(started["run"], "checkpoint")["meta"]["session"]

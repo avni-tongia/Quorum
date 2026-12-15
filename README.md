@@ -2,7 +2,7 @@
 
 A research group that runs on Claude, from question to paper, in any field that runs experiments: computational, lab, with people or in the field. A panel reads your own papers first, maps prior work, debates your question and recommends an experiment. **You make every decision.** Approve it and they write the code or the study protocol; bring results back and they weigh the real numbers, propose new directions if a hypothesis failed and, when you ask, draft the paper in LaTeX.
 
-Version 0.14.0 · the plugin is in `plugins/quorum/`
+Version 0.15.0 · MIT licence · the plugin is in `plugins/quorum/`
 
 ## The panel
 
@@ -57,8 +57,8 @@ Type `/quorum:web` in Claude, or run `python3 plugins/quorum/server/quorum_web.p
 
 - **Start:** type a question, drop in your own papers or paste links, and pick the study type, your reading level and how far to go (a new project also asks how to keep its sources): the whole session, or just the literature map, the discussion or the experiment plan. Checks need a discussion, so add them after one.
 - **Organise:** the left bar lists projects and their questions, each question under a short title a small model writes once. **+ Project** starts a project, **+** beside one starts a question in it. **Sources** under a project opens its papers: drag in PDFs, paste links, remove, or change how they are kept. Hover to rename or delete; deletes go to `~/QuorumResearch/.trash`.
-- **Watch:** a progress line that stays at the top, from Literature through Checkpoint 1, code, results, Checkpoint 2 and Paper (click a finished step to jump to it) and the faces, each with its role, show who is working. Each part appears as soon as it's done, so you can read while the rest is written. When the panel stops, everything is on one page in the order it happened, with your notes and the glossary after the plan, then your call (Checkpoint 1) and what follows below it; a Glossary link sits at the end of the progress line; every full section (literature map, hypotheses, independent takes, discussion, recommendation and plan, prior art, fact check, glossary), reached from the progress line.
-- **Decide:** the checkpoint is a short summary linking to the full sections. Approve, adopt one persona's view, or send it back with comments. After a part, add another or redo it with your guidance. Answer Tinker's questions, bring `results.json` or the filled data sheet back with a note on the run, then choose **Next experiment**, **Write the paper** or **Send back**, and download the LaTeX.
+- **Watch:** a progress line stays at the top, from Literature to Paper; click a finished step to jump to it. The faces show who is working, and a line under them says what they are doing. Each part appears as soon as it's done, so you can read while the rest is written. Everything ends up on one page in the order it was made, with your call (Checkpoint 1) and what follows below the plan.
+- **Decide:** approve the recommendation, adopt one persona's view, or send it back with comments. Approving opens Tinker's questions about your setup straight away. After a part, add another or redo it with your guidance. Answer Tinker's questions, bring `results.json` or the filled data sheet back with a note on the run, then choose **Next experiment**, **Write the paper** or **Send back**, and download the LaTeX.
 
 **Sign in once.** The app runs Claude Code in the background, so its command line must be signed in (separately from the desktop app):
 
@@ -66,7 +66,7 @@ Type `/quorum:web` in Claude, or run `python3 plugins/quorum/server/quorum_web.p
 claude auth login
 ```
 
-If `claude` isn't on your PATH, the app uses the copy inside the desktop app and shows the exact command; `QUORUM_CLAUDE` picks another copy. It runs on your Claude plan (it drops `ANTHROPIC_API_KEY`), is reachable only from this Mac with its private link, and never approves for you.
+If `claude` isn't on your PATH, the app uses the copy inside the desktop app and shows the exact command; `QUORUM_CLAUDE` picks another copy. It runs on your Claude plan (it drops `ANTHROPIC_API_KEY`), is reachable only from this Mac with its private link, and never approves for you. See [What it runs and what it sends](#what-it-runs-and-what-it-sends) for what those background runs may do without asking.
 
 ---
 
@@ -124,9 +124,27 @@ Parts keep what is already saved. Text after a session id sends that part back w
 - The paper's tables come from your results file, its bibliography holds only verified papers, and anything untraceable is listed
 - Easier-level rewrites can't add numbers
 
+# Examples
+
+Three to try, in a Claude session or typed into the browser app:
+
+```text
+/quorum:research llm-eval Does chain-of-thought prompting still help 70B models on grade-school math once you control for answer length?
+```
+
+```text
+/quorum:literature plant-bio type:lab What is known about drought priming in wheat seedlings, and which published effect sizes would a new study need to beat?
+```
+
+```text
+/quorum:discuss onboarding type:human Would a 10-minute guided tour reduce first-week drop-off more than a checklist for a note-taking app?
+```
+
+The first runs the whole session and stops for your call; the other two run one part, and you can add the rest later.
+
 # Your files
 
-In `~/QuorumResearch` (or `QUORUM_DATA_DIR`), never touched by installing or updating. Nothing leaves your computer.
+In `~/QuorumResearch` (or `QUORUM_DATA_DIR`), never touched by installing or updating. Your files stay on your computer; nothing is uploaded except what the next section lists.
 
 ```
 <project>/sessions/<id>.html .md .json  each session
@@ -136,6 +154,26 @@ In `~/QuorumResearch` (or `QUORUM_DATA_DIR`), never touched by installing or upd
 <project>/paper/<session>/              LaTeX project and paper.zip
 .web/, .trash/                          browser app runs and titles; deleted items
 ```
+
+# What it runs and what it sends
+
+- **Claude.** The panel is Claude: your questions, your notes, the text of your sources and the panel's work go to Anthropic as part of your normal Claude Code use, on your plan.
+- **Paper lookups.** The bundled server sends paper titles, DOIs and arXiv ids to [OpenAlex](https://openalex.org) (`api.openalex.org`), [arXiv](https://arxiv.org) (`export.arxiv.org`, `arxiv.org`) and [Europe PMC](https://europepmc.org) (`www.ebi.ac.uk`) to check that papers exist and to find the numbers they quote. When OpenAlex lists a free full text, it downloads that copy from the publisher's own address. Nothing about you is sent, only what identifies the paper.
+- **Web search.** The personas use Claude Code's web search and fetch to read prior work.
+- **The browser app** is a local server on `127.0.0.1`, reachable only from this Mac with its private link. It starts Claude Code in the background (`claude -p`) with these tools allowed without asking: subagents, web search and fetch, Quorum's own tools, and reading files, limited to `~/QuorumResearch`, the plugin's own folder and files you name in your question. It also asks a small model (Haiku, no tools) for a short title for each question. It never writes or runs code outside its own data folder and never runs experiments.
+- **Opening files.** It opens session pages and the app in your browser, and on a Mac reads PDFs you add with the system's own PDF text reader (`pdftotext` if installed).
+- **No tracking.** No analytics, no accounts, no data kept anywhere but your computer. `/quorum:metrics` only reads your own files.
+
+# Troubleshooting
+
+- **"Claude Code's command line must be signed in":** run `claude auth login` once in a terminal. The desktop app's sign-in doesn't cover the command line.
+- **"Claude Code wasn't found":** install it, or set `QUORUM_CLAUDE` to the path of the `claude` program.
+- **The app's link stopped working:** the app was restarted and has a new private link. Run `/quorum:web` again.
+- **A run says "Stopped":** your work so far is saved; send a message from the same page to carry on.
+- **"Could not verify" on a paper:** no match was found in OpenAlex or arXiv, often because the title was paraphrased. It doesn't mean the paper doesn't exist.
+- **Citation checks are slow or fail:** they need internet access to the hosts above; offline, papers are marked unchecked, never guessed.
+- **An easier reading level doesn't appear:** it's written after the checkpoint and takes about a minute; switching to a level that isn't written yet starts it.
+- **Anything else:** open an issue at [github.com/avni-tongia/Quorum-Plugin/issues](https://github.com/avni-tongia/Quorum-Plugin/issues).
 
 # Good to know
 
@@ -153,4 +191,4 @@ Claude Code skills (the commands), seven subagents and a bundled MCP server in s
 python3 -m unittest discover tests
 ```
 
-33 offline tests; add `QUORUM_TEST_NETWORK=1` for live citation checks.
+36 offline tests; add `QUORUM_TEST_NETWORK=1` for live citation checks.
