@@ -1,6 +1,7 @@
 {
   "name": "quorum",
   "displayName": "Quorum",
+  "icon": "./.claude-plugin/icon.png",
   "version": "0.15.0",
   "description": "A research group of Claude persona subagents: maps prior work, debates, recommends with a benchmark plan you approve, and checks results by code.",
   "author": { "name": "avni-tongia", "url": "https://github.com/avni-tongia" },
